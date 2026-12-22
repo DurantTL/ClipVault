@@ -20,6 +20,9 @@ import Foundation
   @Published var error: String?
   @Published var isIngesting = false
   @Published var isScanning = false
+  /// Files on the source that this app will not copy; nil until checked.
+  @Published var leftovers: LeftoverScan?
+  @Published var isCheckingLeftovers = false
   @Published var canceledSummary: String?
   @Published var detectedCardType: DetectedCardType = .generic
   @Published var destinationFreeSpace: Int64?
@@ -231,6 +234,8 @@ import Foundation
     error = nil
     videos = []
     sessions = []
+    leftovers = nil
+    isCheckingLeftovers = false
     // Rescan rebuilds sessions; drop stale new-only selection until Preflight refreshes.
     // Keep prefersNewOnlySelection so a subsequent Preflight run re-applies New-only.
 
@@ -253,6 +258,17 @@ import Foundation
       }
       guard let self, self.scanGeneration == generation, self.sourceURL == sourceURL else { return }
       self.isScanning = false
+      guard self.error == nil else { return }
+
+      // The clips are already on screen; look for everything else afterwards.
+      self.isCheckingLeftovers = true
+      let videos = self.videos
+      let leftovers = await Task.detached(priority: .userInitiated) {
+        SourceScanner().leftovers(source: sourceURL, excluding: videos)
+      }.value
+      guard self.scanGeneration == generation, self.sourceURL == sourceURL else { return }
+      self.leftovers = leftovers
+      self.isCheckingLeftovers = false
     }
   }
 
@@ -301,7 +317,8 @@ import Foundation
         videos: selectedVideos,
         bookmarks: (try? bookmarks.bookmark(for: source), try? bookmarks.bookmark(for: destination)),
         settings: settings,
-        cameraCardMetadata: cameraCardMetadata
+        cameraCardMetadata: cameraCardMetadata,
+        leftovers: leftoverSummary
       ) { self.progress = $0 }
       Self.rememberCameraLabel(cameraCardMetadata.cameraLabel)
       if project.ingestStatus == .complete,
@@ -339,6 +356,12 @@ import Foundation
   var selectedVideos: [SourceVideo] {
     let selectedIDs = Set(sessions.flatMap { $0.selectedClips.map(\.id) })
     return videos.filter { selectedIDs.contains($0.id) }
+  }
+
+  /// Everything on the source that the current selection leaves behind.
+  var leftoverSummary: LeftoverSummary {
+    let selectedIDs = Set(selectedVideos.map(\.id))
+    return LeftoverSummary(scan: leftovers, unselected: videos.filter { !selectedIDs.contains($0.id) })
   }
 
   var selectedTotalSize: Int64 { sessions.reduce(0) { $0 + $1.selectedSize } }

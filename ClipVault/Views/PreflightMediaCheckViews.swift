@@ -116,3 +116,108 @@ struct PreflightStatusBadge: View {
     return parts.joined(separator: "\n")
   }
 }
+
+// MARK: - Files that will not be copied
+
+struct LeftoverFilesCard: View {
+  @ObservedObject var vm: NewIngestViewModel
+  @State private var expanded = false
+
+  /// Long lists are cut off here; the totals always count every file.
+  private static let maxRows = 300
+
+  var body: some View {
+    CardContainer {
+      if vm.isCheckingLeftovers {
+        HStack(spacing: 8) {
+          ProgressView().controlSize(.small)
+          Text("Checking the source for files that will not be copied…")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      } else if let scan = vm.leftovers {
+        content(scan)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+    }
+  }
+
+  @ViewBuilder private func content(_ scan: LeftoverScan) -> some View {
+    // Unselected clips already show in the session list above.
+    let summary = LeftoverSummary(scan: scan, unselected: [])
+    if summary.groups.isEmpty && summary.isComplete {
+      Label("No other files on this source. Everything found is listed above.", systemImage: "checkmark.circle")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    } else {
+      DisclosureGroup(isExpanded: $expanded) {
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(summary.groups) { group in
+            Text("\(group.text) — \(FileSizeFormatterUtil.string(group.bytes))")
+              .font(.caption)
+              .foregroundStyle(group.category.needsAttention ? Color.orange : Color.secondary)
+          }
+          ScrollView {
+            LazyVStack(alignment: .leading, spacing: 4) {
+              ForEach(rows(scan)) { file in
+                HStack {
+                  Text(file.relativePath)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(file.relativePath)
+                  Spacer()
+                  Text(FileSizeFormatterUtil.string(file.size))
+                    .foregroundStyle(.secondary)
+                  Button("Reveal in Finder", systemImage: "magnifyingglass") {
+                    NSWorkspace.shared.activateFileViewerSelecting([file.url])
+                  }
+                  .labelStyle(.iconOnly)
+                  .buttonStyle(.borderless)
+                }
+                .font(.caption)
+              }
+              if scan.files.count > Self.maxRows {
+                Text("…and \(scan.files.count - Self.maxRows) more")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+              }
+            }
+          }
+          .frame(maxHeight: 160)
+        }
+        .padding(.top, 6)
+      } label: {
+        VStack(alignment: .leading, spacing: 3) {
+          Label(
+            title(summary, total: scan.files.count),
+            systemImage: summary.needsAttention ? "exclamationmark.triangle.fill" : "info.circle"
+          )
+          .font(.headline)
+          .foregroundStyle(summary.needsAttention ? Color.orange : Color.secondary)
+          Text(detail(summary))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+    }
+  }
+
+  private func title(_ summary: LeftoverSummary, total: Int) -> String {
+    if total == 0 { return "Some of this source could not be read" }
+    return "\(total) file\(total == 1 ? "" : "s") will not be copied"
+  }
+
+  private func detail(_ summary: LeftoverSummary) -> String {
+    summary.message
+      ?? "Only \(summary.groups.map(\.text).joined(separator: " and ")), which cameras create alongside each clip."
+  }
+
+  /// Files that may matter first, so they are never hidden by the row limit.
+  private func rows(_ scan: LeftoverScan) -> [LeftoverFile] {
+    let important = scan.files.filter(\.category.needsAttention)
+    let routine = scan.files.filter { !$0.category.needsAttention }
+    return Array((important + routine).prefix(Self.maxRows))
+  }
+}

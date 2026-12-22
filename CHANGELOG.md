@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- New Ingest lists every visible file on the source that will not be copied, such
+  as photos, audio, RED and Blackmagic RAW, and videos in folders that are not
+  scanned. The library repeats the totals, including clips left unselected, until
+  dismissed, so nothing is forgotten before a card is formatted.
+
 ### Changed
 - Full checksum verification (SHA256) is now the default for ingest, backups and
   edit-folder exports, with a checkbox in New Ingest and Settings to turn it off.

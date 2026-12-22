@@ -156,6 +156,10 @@ struct NewIngestView: View {
         onRun: runPreflight
       )
 
+      if vm.sourceURL != nil, !vm.isScanning {
+        LeftoverFilesCard(vm: vm)
+      }
+
       ScrollView {
         LazyVStack(spacing: 12) {
           ForEach(vm.sessions) { session in
@@ -351,6 +355,7 @@ struct NewIngestView: View {
         .disabled(
           vm.isIngesting
             || vm.isScanning
+            || vm.isCheckingLeftovers
             || vm.backupBlockingIssue != nil
             || preflight.isRunning
             || vm.selectedVideos.isEmpty

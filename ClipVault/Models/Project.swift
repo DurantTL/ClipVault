@@ -37,6 +37,9 @@ struct ClipVaultProject: Identifiable, Codable {
   var notes: String = ""
   var defaultTags: [String] = []
   var ingestCameraCardMetadata: IngestCameraCardMetadata?
+  /// What the ingest did not copy from its source. Nil for projects made before
+  /// this was recorded, which must not be read as "nothing was left behind".
+  var leftovers: LeftoverSummary?
 
   init(
     id: UUID = UUID(),
@@ -91,7 +94,7 @@ struct ClipVaultProject: Identifiable, Codable {
     case totalSelectedClips, copiedClipCount, verifiedClipCount, failedClipCount, pendingClipCount
     case lastIngestDate, canResumeIngest, sourceSessions, selectedSessionIDs, customFolders, clips
     case projectTitle, productionName, clientOrOrganization, eventName, eventDate, location
-    case cameraOperator, cameraModel, notes, defaultTags, ingestCameraCardMetadata
+    case cameraOperator, cameraModel, notes, defaultTags, ingestCameraCardMetadata, leftovers
     case isComplete, complete, isInProgress, wasCanceled
   }
 
@@ -156,6 +159,8 @@ struct ClipVaultProject: Identifiable, Codable {
     notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
     defaultTags = try c.decodeIfPresent([String].self, forKey: .defaultTags) ?? []
     ingestCameraCardMetadata = try c.decodeIfPresent(IngestCameraCardMetadata.self, forKey: .ingestCameraCardMetadata)
+    // Informational only, so an unreadable value never blocks opening a project.
+    leftovers = (try? c.decodeIfPresent(LeftoverSummary.self, forKey: .leftovers)) ?? nil
   }
 
   func encode(to encoder: Encoder) throws {
@@ -194,6 +199,7 @@ struct ClipVaultProject: Identifiable, Codable {
     try container.encode(notes, forKey: .notes)
     try container.encode(defaultTags, forKey: .defaultTags)
     try container.encodeIfPresent(ingestCameraCardMetadata, forKey: .ingestCameraCardMetadata)
+    try container.encodeIfPresent(leftovers, forKey: .leftovers)
   }
 
   private static func inferIngestStatus(

@@ -28,6 +28,9 @@ struct LibraryView: View {
         } else if viewModel.backupsNeedingRetry > 0 || viewModel.isRetryingBackups {
           backupBanner
         }
+        if let message = viewModel.leftoverWarning {
+          leftoverBanner(message)
+        }
         if let progress = viewModel.exportProgress {
           exportBanner(progress)
         }
@@ -242,6 +245,20 @@ struct LibraryView: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 8)
     .background((summary.failedCount == 0 ? Color.green : Color.orange).opacity(0.10))
+  }
+
+  private func leftoverBanner(_ message: String) -> some View {
+    HStack(spacing: 12) {
+      Label(message, systemImage: "sdcard")
+        .font(.caption)
+        .foregroundStyle(.orange)
+        .lineLimit(3)
+      Spacer()
+      Button("Dismiss") { viewModel.acknowledgeLeftovers() }
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 8)
+    .background(Color.orange.opacity(0.10))
   }
 
   private func aliasSummaryBanner(_ summary: AliasCreationSummary) -> some View {
