@@ -3,7 +3,8 @@ import Foundation
 extension IngestService {
   func ingest(
     name: String, shootName: String, source: URL, destination: URL, videos: [SourceVideo], bookmarks: (Data?, Data?),
-    settings: AppSettings, cameraCardMetadata: IngestCameraCardMetadata, progress: @escaping @MainActor (IngestProgress) -> Void
+    settings: AppSettings, cameraCardMetadata: IngestCameraCardMetadata,
+    leftovers: LeftoverSummary? = nil, progress: @escaping @MainActor (IngestProgress) -> Void
   ) async throws -> ClipVaultProject {
     // Refuse before anything is created: never write into the source folder.
     if SourceDestinationGuard.destinationIsInsideSource(source: source, destination: destination) {
@@ -62,6 +63,7 @@ extension IngestService {
           clips: selectedClips
         )
         project.ingestCameraCardMetadata = cameraCardMetadata.isEmpty ? nil : cameraCardMetadata
+        project.leftovers = leftovers
         try self.store.save(project)
         let total = videos.reduce(Int64(0)) { $0 + $1.size }
         var done: Int64 = 0

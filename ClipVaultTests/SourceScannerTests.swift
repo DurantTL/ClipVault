@@ -187,4 +187,70 @@ final class SourceScannerTests: XCTestCase {
       "/Volumes/NAS/Project/.clipvault-cache/thumbnails"
     )
   }
+
+  // MARK: - Files left behind
+
+  func testLeftoversListEverythingTheScanSkipped() throws {
+    try addFile("PRIVATE/M4ROOT/CLIP/C0001.MP4")
+    try addFile("PRIVATE/M4ROOT/CLIP/C0001M01.XML")
+    try addFile("PRIVATE/M4ROOT/SUB/C0001S03.MP4")
+    try addFile("PRIVATE/M4ROOT/THMBNL/C0001T01.JPG")
+    try addFile("DCIM/100MSDCF/DSC0001.ARW", bytes: 200)
+    try addFile("DCIM/100MSDCF/DSC0002.JPG", bytes: 100)
+    try addFile("AUDIO/ZOOM0001.WAV")
+    try addFile("RED/A001.R3D")
+    try addFile("extra/clip.mov")
+    try addFile("notes.txt")
+    try addFile(".hidden")
+
+    let videos = try scanner.scan(source: card, includeProxyFiles: false)
+    let result = scanner.leftovers(source: card, excluding: videos)
+
+    XCTAssertTrue(result.isComplete)
+    let found = Dictionary(uniqueKeysWithValues: result.files.map { ($0.relativePath, $0.category) })
+    XCTAssertEqual(found, [
+      "PRIVATE/M4ROOT/CLIP/C0001M01.XML": .cameraData,
+      "PRIVATE/M4ROOT/SUB/C0001S03.MP4": .proxy,
+      "PRIVATE/M4ROOT/THMBNL/C0001T01.JPG": .cameraData,
+      "DCIM/100MSDCF/DSC0001.ARW": .photo,
+      "DCIM/100MSDCF/DSC0002.JPG": .photo,
+      "AUDIO/ZOOM0001.WAV": .audio,
+      "RED/A001.R3D": .unsupportedVideo,
+      "extra/clip.mov": .videoOutsideScan,
+      "notes.txt": .other,
+    ])
+
+    let summary = LeftoverSummary(scan: result, unselected: videos)
+    XCTAssertEqual(summary.groups.first { $0.category == .photo }?.count, 2)
+    XCTAssertEqual(summary.groups.first { $0.category == .photo }?.bytes, 300)
+    XCTAssertEqual(summary.message?.contains("1 clip not selected"), true)
+    XCTAssertEqual(summary.message?.contains("proxy"), false)
+  }
+
+  func testRoutineCameraFilesDoNotWarnButAnUncheckedSourceDoes() throws {
+    try addFile("PRIVATE/M4ROOT/CLIP/C0001.MP4")
+    try addFile("PRIVATE/M4ROOT/CLIP/C0001M01.XML")
+    let videos = try scanner.scan(source: card, includeProxyFiles: false)
+    let result = scanner.leftovers(source: card, excluding: videos)
+
+    XCTAssertEqual(result.files.count, 1)
+    XCTAssertNil(LeftoverSummary(scan: result, unselected: []).message)
+    XCTAssertNotNil(LeftoverSummary(scan: nil, unselected: []).message, "Never imply an unchecked source is clear")
+  }
+
+  func testLeftoverSummarySurvivesSavingAndBadValuesDoNotBlockOpening() throws {
+    try addFile("DSC0001.JPG")
+    var project = ClipVaultProject(name: "Test", projectFolderPath: card.path)
+    project.leftovers = LeftoverSummary(scan: scanner.leftovers(source: card, excluding: []), unselected: [])
+    project.leftovers?.isAcknowledged = true
+    let data = try JSONEncoder().encode(project)
+    XCTAssertEqual(try JSONDecoder().decode(ClipVaultProject.self, from: data).leftovers, project.leftovers)
+
+    var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    json["leftovers"] = ["groups": [["category": "fromTheFuture", "count": 1, "bytes": 1]]]
+    let damaged = try JSONSerialization.data(withJSONObject: json)
+    let reopened = try JSONDecoder().decode(ClipVaultProject.self, from: damaged)
+    XCTAssertEqual(reopened.name, "Test")
+    XCTAssertNil(reopened.leftovers)
+  }
 }

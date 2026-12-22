@@ -73,6 +73,14 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] Stop during Resume leaves a resumable project
 - [ ] Home returns to all projects; opening another project shows the right clips
 
+## Files left on the card
+
+- [ ] A card with photos, audio or RAW video shows an orange "will not be copied" card with correct counts
+- [ ] A plain Sony card shows only camera data files and proxies, without a warning
+- [ ] An AVCHD card lists its video folder as not scanned if no clips are found
+- [ ] After ingest, the library shows the reminder; Dismiss hides it after reopening too
+- [ ] The card is unchanged afterwards
+
 ## Library
 
 - [ ] Grid is the main workspace

@@ -160,6 +160,17 @@ extension LibraryViewModel {
     }
   }
 
+  /// Reminder that the source held files this ingest did not copy.
+  var leftoverWarning: String? {
+    guard let leftovers = project.leftovers, !leftovers.isAcknowledged else { return nil }
+    return leftovers.message
+  }
+
+  func acknowledgeLeftovers() {
+    project.leftovers?.isAcknowledged = true
+    save()
+  }
+
   func revealProject() {
     NSWorkspace.shared.activateFileViewerSelecting([security.projectFolderURL(for: project)])
   }
