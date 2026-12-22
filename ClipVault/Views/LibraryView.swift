@@ -6,7 +6,11 @@ struct LibraryView: View {
   @StateObject var viewModel: LibraryViewModel
   let openProject: (ClipVaultProject) -> Void
   let goHome: () -> Void
+  @AppStorage(ViewMode.storageKey) private var viewModeRaw = ViewMode.simple.rawValue
+  @AppStorage("libraryShowsViewer") private var showsViewer = false
   @State private var newFolder = ""
+  @State private var showingSuggestions = false
+  @State private var showingAssistants = false
   @State private var showingSettings = false
   @State private var showingPreview = false
   @State private var showingBatchMetadata = false
@@ -17,8 +21,10 @@ struct LibraryView: View {
 
   var body: some View {
     HSplitView {
-      SidebarView(vm: viewModel, newFolder: $newFolder)
-        .frame(minWidth: 200, idealWidth: 220, maxWidth: 260)
+      if !isSimple {
+        SidebarView(vm: viewModel, newFolder: $newFolder)
+          .frame(minWidth: 200, idealWidth: 220, maxWidth: 260)
+      }
       VStack(spacing: 0) {
         if let operationError = viewModel.operationError {
           operationErrorBanner(operationError)
@@ -40,16 +46,32 @@ struct LibraryView: View {
         if let summary = viewModel.aliasSummary {
           aliasSummaryBanner(summary)
         }
-        ClipGridView(vm: viewModel)
-          .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
+        findBar
+        if isSimple || showsViewer {
+          ReviewView(vm: viewModel, isSimple: isSimple)
+            .background(KeyboardShortcutCatcher { _ in false }.frame(width: 0, height: 0))
+            .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+          ClipGridView(vm: viewModel)
+            .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
+        }
       }
       .frame(minWidth: 650, maxWidth: .infinity)
-      if viewModel.inspectorVisible {
+      if !isSimple, viewModel.inspectorVisible {
         ClipInspectorView(clip: viewModel.selectedClip, vm: viewModel)
           .frame(minWidth: 300, idealWidth: 340, maxWidth: 390)
       }
     }
-    .toolbar { libraryToolbar }
+    .toolbar {
+      if isSimple { simpleToolbar } else { libraryToolbar }
+    }
+    .onAppear {
+      if isSimple { showAllClips() }
+      viewModel.checkPicturesAfterIngestIfNeeded()
+    }
+    .onChange(of: viewModeRaw) { if isSimple { showAllClips() } }
+    .sheet(isPresented: $showingSuggestions) { SuggestedRatingsView(vm: viewModel) }
+    .sheet(isPresented: $showingAssistants) { AssistantsView(vm: viewModel) }
     .sheet(isPresented: $showingSettings) { SettingsView() }
     .sheet(isPresented: $showingBatchMetadata) { BatchMetadataView(vm: viewModel) }
     .alert("New Tag", isPresented: $showingNewTagPrompt) {
@@ -81,11 +103,67 @@ struct LibraryView: View {
         }
       )
     }
-    .modifier(LibraryNotificationHandler(viewModel: viewModel, showingPreview: $showingPreview))
+    .modifier(LibraryNotificationHandler(
+      viewModel: viewModel, showingPreview: $showingPreview, playsInWindow: isSimple || showsViewer))
+  }
+
+  private var isSimple: Bool { viewModeRaw != ViewMode.full.rawValue }
+
+  /// Simple view has no filter controls, so it must not hide clips behind one.
+  private func showAllClips() {
+    viewModel.filter = "All Clips"
+    viewModel.clearMultiSelection()
+  }
+
+  private var findBar: some View {
+    HStack(spacing: 12) {
+      LibrarySearchField(vm: viewModel).frame(maxWidth: 460)
+      if viewModel.isAnalyzing {
+        ProgressView().controlSize(.small)
+        Text("Checking pictures…").font(.callout).foregroundStyle(.secondary)
+      }
+      Spacer()
+      if !isSimple {
+        Picker("Layout", selection: $showsViewer) {
+          Label("Grid", systemImage: "square.grid.2x2").tag(false)
+          Label("Viewer", systemImage: "play.rectangle").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+      }
+      Button("Suggested Ratings", systemImage: "star.leadinghalf.filled") { showingSuggestions = true }
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 8)
+  }
+
+  @ToolbarContentBuilder
+  private var simpleToolbar: some ToolbarContent {
+    ToolbarItemGroup {
+      Button { goHome() } label: { Label("Home", systemImage: "house") }
+        .help("Close this project and return to all projects")
+        .disabled(viewModel.isCopying || viewModel.exportProgress != nil)
+      Button { NewIngestWindowManager.shared.open(settings: settings, openProject: openProject) } label: {
+        Label("Copy a Card", systemImage: "sdcard")
+      }
+    }
+    ToolbarItemGroup {
+      ViewModePicker()
+      Button("Export Keeps…") { viewModel.copyToEditFolder(.keeps) }
+        .disabled(viewModel.exportProgress != nil)
+    }
   }
 
   @ToolbarContentBuilder
   private var libraryToolbar: some ToolbarContent {
+      ToolbarItemGroup {
+        ViewModePicker()
+        Button { showingAssistants = true } label: {
+          Label("AI and Assistants", systemImage: "sparkles")
+        }
+      }
+
       ToolbarItemGroup {
         Button { goHome() } label: {
           Label("Home", systemImage: "house")
@@ -397,6 +475,7 @@ private enum EditFolderHandoff {
 private struct LibraryNotificationHandler: ViewModifier {
   @ObservedObject var viewModel: LibraryViewModel
   @Binding var showingPreview: Bool
+  var playsInWindow = false
   @State private var host = HostWindow()
 
   /// Menu commands are broadcast to every library, so only the window the user
@@ -418,6 +497,10 @@ private struct LibraryNotificationHandler: ViewModifier {
       .onReceive(NotificationCenter.default.publisher(for: .clipReveal)) { _ in inThisWindow { viewModel.reveal() } }
       .onReceive(NotificationCenter.default.publisher(for: .clipPreview)) { _ in
         guard host.isActive, !showingPreview else { return }
+        if playsInWindow {
+          viewModel.playToggle += 1
+          return
+        }
         viewModel.previewSelected()
         showingPreview = viewModel.selectedClip != nil
       }

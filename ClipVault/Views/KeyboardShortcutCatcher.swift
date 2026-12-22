@@ -13,7 +13,11 @@ struct KeyboardShortcutCatcher: NSViewRepresentable {
 
   func updateNSView(_ nsView: KeyCatcherView, context: Context) {
     nsView.handle = handle
-    DispatchQueue.main.async { nsView.window?.makeFirstResponder(nsView) }
+    DispatchQueue.main.async {
+      // Never take the keyboard away from a text field someone is typing in.
+      guard !(nsView.window?.firstResponder is NSTextView) else { return }
+      nsView.window?.makeFirstResponder(nsView)
+    }
   }
 }
 

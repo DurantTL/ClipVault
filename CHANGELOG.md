@@ -8,6 +8,19 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Simple and Full views, with a switch in the library and in New Ingest. Simple
+  is one question and one button; Full keeps every control. New and existing
+  installs open in Simple, and the choice is remembered.
+- Review screen with a large player, Reject / Maybe / Keep and a filmstrip. It is
+  the Simple library, and a Viewer layout in Full.
+- Suggested Ratings: accept, change or skip a suggestion for each unrated clip,
+  with the reason and the best part of the clip. "What matters for this project"
+  chooses which checks count. Ratings you gave are never changed.
+- Find clips by name, tag, person, place, note or status.
+- AI and Assistants: share a project's clip list, and stills if you allow it, in a
+  folder that Claude Duet for Mac or another AI app can read, then paste its
+  answer to review and accept suggestions.
+- Pictures are checked on this Mac after an ingest. This can be turned off.
 - Option to also copy photos, audio, camera data and other files into an
   `Other Files` folder, verified, backed up and resumed like clips. Off by default.
   A source with no supported video, such as an audio recorder card, can now be
@@ -18,6 +31,13 @@ All notable changes to this project are documented here. The format follows
   dismissed, so nothing is forgotten before a card is formatted.
 
 ### Changed
+- Focus and shake are measured properly. Shake now comes from movement between
+  consecutive frames; it used to compare brightness between frames seconds apart.
+  Focus is measured at or near full resolution instead of on small pictures.
+  Several parts of each clip are checked, and a shoot that is dark on purpose is
+  no longer marked down. Clips checked by an earlier version should be analyzed
+  again.
+- Typing in a library text field no longer loses focus when the view updates.
 - Full checksum verification (SHA256) is now the default for ingest, backups and
   edit-folder exports, with a checkbox in New Ingest and Settings to turn it off.
   A mode you chose earlier is kept.

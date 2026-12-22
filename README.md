@@ -214,12 +214,18 @@ Focus, stability, and exposure roll into a 0–100 quality score shown on clip c
 
 These scores are advisory and can be wrong:
 
-- **Focus** is estimated from luminance edge energy, and can misread intentional soft focus, background shots, haze, or low-detail scenes.
-- **Exposure and contrast** are estimated from sampled frames; the tags are organizational hints, not judgements.
-- **Stability** is estimated from sampled frame differences and may flag intentional handheld movement or fast pans.
+- **Focus** compares very short-range detail with longer-range detail at or near full resolution, using the sharpest quarter of the picture. It can misread haze, motion blur, or shots with little detail.
+- **Exposure and contrast** are estimated from sampled frames. When a camera has at least four checked clips from one day, brightness is also compared with that shoot, so a dark concert is not marked down clip after clip.
+- **Stability** is measured from movement between consecutive frames in several short runs. A smooth pan counts as steady. A large moving subject can look like camera movement.
+- **Best part** is the longest run of good sections. Only short runs in each section are measured, so watch it before relying on it.
+- The cut-offs for these scores have only been tested on generated pictures and still need tuning on real footage.
 - **White balance** is stored as an approximate Kelvin-style value when camera metadata is unavailable, shown as "Approx." with a confidence, because true white balance is often absent from MP4/MOV metadata.
 
 Session-relative comparison, which would reduce these false positives by flagging clips unlike the rest of their session rather than against fixed thresholds, is tracked in [#98](https://github.com/DurantTL/ClipVault/issues/98).
+
+### Sharing with an outside AI app
+
+**AI and Assistants** in the Full library toolbar writes a folder with a clip list, ratings, tags, notes and picture checks, plus one still per clip if you allow it. Videos and folder paths are never included. Claude Duet for Mac can read a folder you add in its settings; the files can also be given to other AI apps. Paste the answer back to review each suggestion before accepting it. SlateBox itself sends nothing, but whatever an AI app reads goes to the company that runs it.
 
 ### Privacy
 

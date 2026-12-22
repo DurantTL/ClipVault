@@ -121,17 +121,21 @@ struct PixelAnalyzer {
   }
 }
 
-struct FocusAnalysisService {
-  func apply(to clip: inout Clip, metrics: [FrameMetrics]) {
-    let sharpness = metrics.map(\.sharpness).reduce(0, +) / Double(max(metrics.count, 1))
-    // Edge energy is naturally lower in wide, stable, low-texture shots
-    // (church interiors are a common example). This is a usability signal,
-    // not a lens-focus measurement, so retain the warning for truly soft
-    // frames instead of penalizing detailed-but-distant scenes.
-    let score = min(100, max(0, sharpness * 2500))
-    clip.focusScore = score
-    clip.focusConfidence = min(100, Double(metrics.count) * 22)
-    clip.focusWarning = score < 30
+struct PictureQualityService {
+  /// Fills the clip-level focus and stability fields from measured sections.
+  func apply(to clip: inout Clip, sections: [VideoSection]) {
+    clip.sections = sections
+    let sharp = clip.sharpnessScore
+    let steady = clip.steadinessScore
+    clip.focusScore = sharp
+    clip.focusConfidence = sharp == nil ? 0 : min(100, Double(sections.count) * 15)
+    clip.focusWarning = (sharp ?? 100) < 30
+    clip.stabilityScore = steady
+    clip.shakeScore = steady.map { 100 - $0 }
+    clip.possiblyShaky = (steady ?? 100) < 35
+    let movement = sections.map(\.movement).reduce(0, +) / Double(max(sections.count, 1))
+    clip.motionScore = movement
+    clip.highMotion = movement > 60
   }
 }
 
@@ -169,18 +173,6 @@ struct WhiteBalanceAnalysisService {
 
   private func average(_ values: [Double]) -> Double {
     values.reduce(0, +) / Double(max(values.count, 1))
-  }
-}
-
-struct StabilityAnalysisService {
-  func apply(to clip: inout Clip, metrics: [FrameMetrics]) {
-    let changes = zip(metrics.dropFirst(), metrics).map { abs($0.luminanceAverage - $1.luminanceAverage) + abs($0.contrast - $1.contrast) }
-    let motion = min(100, (changes.reduce(0, +) / Double(max(changes.count, 1))) * 400)
-    clip.motionScore = motion
-    clip.shakeScore = motion
-    clip.stabilityScore = max(0, 100 - motion)
-    clip.possiblyShaky = motion > 55
-    clip.highMotion = motion > 70
   }
 }
 
@@ -224,6 +216,7 @@ extension Clip {
   /// focus matters most, then stability, then exposure. Nil until analysis
   /// completes so unanalyzed clips are never ranked below analyzed ones.
   var analysisQualityScore: Double? {
+    if let suggestion = suggestion() { return suggestion.quality }
     guard analysisStatus == .complete, let focus = focusScore else { return nil }
     let stability = stabilityScore ?? 50
     let brightness = brightnessScore ?? 50
@@ -240,15 +233,10 @@ extension Clip {
   /// Rating the analyzer would give this clip. A suggestion only — never
   /// applied automatically; the user opts in per clip or per batch.
   var suggestedRating: Int? {
+    if let suggestion = suggestion() { return suggestion.stars }
     guard let quality = analysisQualityScore else { return nil }
     if focusWarning && possiblyShaky { return 1 }
-    switch quality {
-    case 78...: return 5
-    case 62..<78: return 4
-    case 45..<62: return 3
-    case 30..<45: return 2
-    default: return 1
-    }
+    return ClipSuggestion.stars(forQuality: quality)
   }
 
   /// True when analysis rates this clip a strong candidate for short-form
@@ -263,6 +251,15 @@ struct LocalAnalysisService {
   private let sampler = FrameSamplerService()
   private let pixels = PixelAnalyzer()
   private let security = SecurityScopedBookmarkManager()
+
+  /// Tags that come from picture analysis. Cleared before a clip is analyzed
+  /// again, so a corrected result does not keep the old warning.
+  static let pictureTags: Set<String> = [
+    "Failed Analysis", "Possibly Out of Focus", "Sharp Clips", "Low Detail", "Faces", "Close Faces",
+    "Group Shots", "Low Face Visibility", "Face Partially Visible", "Possibly Shaky", "Stable Clips",
+    "High Motion", "Dark Clips", "Bright Clips", "Low Contrast", "Balanced Exposure", "Warm Color",
+    "Cool Color", "Approx. WB", "White Balance Estimate Low Confidence",
+  ]
 
   func tags(for clip: Clip) -> [String] {
     var tags = Set(clip.automaticTags)
@@ -316,18 +313,20 @@ struct LocalAnalysisService {
     guard mode != .off else { return clip }
     guard FileManager.default.fileExists(atPath: clip.currentPath) else { return clip }
     clip.analysisStatus = .analyzing
+    clip.automaticTags.removeAll { Self.pictureTags.contains($0) }
     // Frame reads run inside a security scope like MetadataService.enrich, so
     // analysis keeps working for projects on sandboxed external/NAS volumes.
     let mediaURL = URL(fileURLWithPath: clip.currentPath)
     do {
       try await security.withAccessAsync(to: mediaURL) {
+        let sections = try await VideoQualityService().sections(
+          for: mediaURL, mode: mode, duration: max(clip.duration ?? 0, 0.5))
+        PictureQualityService().apply(to: &clip, sections: sections)
         let samples = try await sampler.samples(for: mediaURL, mode: mode, duration: clip.duration)
         let metrics = samples.compactMap { pixels.metrics(for: $0.image) }
         clip.sampledFrameCount = samples.count
-        FocusAnalysisService().apply(to: &clip, metrics: metrics)
         ExposureAnalysisService().apply(to: &clip, metrics: metrics)
         WhiteBalanceAnalysisService().apply(to: &clip, metrics: metrics)
-        StabilityAnalysisService().apply(to: &clip, metrics: metrics)
         // A failure to decode a larger Vision frame should not throw away the
         // inexpensive analysis result; it simply falls back to the small frame.
         let faceSamples = (try? await sampler.faceSamples(for: mediaURL, mode: mode, duration: clip.duration)) ?? samples

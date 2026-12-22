@@ -106,10 +106,18 @@ struct ClipInspectorView: View {
     }
 
     inspectorCard("Analysis", systemImage: "waveform.and.magnifyingglass") {
-      InfoRow("Analysis Status", clip.analysisStatus.label)
-      InfoRow("Quality Score", analysisValue(clip.analysisQualityScore))
-      InfoRow("Suggested Rating", clip.suggestedRating.map { "\($0) of 5" } ?? "Not analyzed")
-      if let suggested = clip.suggestedRating, suggested != clip.rating {
+      let suggestion = vm.project.suggestions()[clip.id]
+      InfoRow("Analysis Status", clip.needsNewAnalysis ? "Older check, analyze again" : clip.analysisStatus.label)
+      InfoRow("Quality Score", analysisValue(suggestion?.quality ?? clip.analysisQualityScore))
+      InfoRow("Suggested Rating", (suggestion?.stars ?? clip.suggestedRating).map { "\($0) of 5" } ?? "Not analyzed")
+      if let suggestion {
+        Text(suggestion.reason).font(.caption)
+        if let best = suggestion.bestPart, let text = suggestion.bestPartText {
+          Button(text, systemImage: "play.fill") { vm.play(clip, from: best.lowerBound) }
+            .controlSize(.small)
+        }
+      }
+      if let suggested = suggestion?.stars ?? clip.suggestedRating, suggested != clip.rating {
         Button("Apply Suggested Rating (\(suggested)★)") { vm.setRating(suggested) }
           .controlSize(.small)
       }
@@ -184,7 +192,7 @@ struct ClipInspectorView: View {
   private func analysisBadges(for clip: Clip) -> [String] {
     [
       clip.focusWarning ? "Possibly Out of Focus" : nil,
-      clip.possiblyShaky ? "Possibly Shaky" : "Stable",
+      clip.stabilityScore == nil ? nil : (clip.possiblyShaky ? "Possibly Shaky" : "Stable"),
       clip.hasFaces ? "Faces" : nil,
       clip.possibleGroupShot ? "Group Shot" : nil,
       (clip.brightnessScore ?? 50) > 82 ? "Bright Clip" : nil,

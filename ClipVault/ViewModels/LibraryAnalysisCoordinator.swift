@@ -26,9 +26,12 @@ final class LibraryAnalysisCoordinator {
   /// Applies analysis-suggested ratings, but only to clips the user has not
   /// rated yet. Suggestions never overwrite a human decision.
   func applySuggestedRatingsToUnrated(project: inout ClipVaultProject) {
+    let suggestions = project.suggestions()
     for index in project.clips.indices {
       let clip = project.clips[index]
-      guard clip.rating == 0, clip.cullStatus == .unrated, let suggested = clip.suggestedRating else { continue }
+      guard clip.rating == 0, clip.cullStatus == .unrated,
+        let suggested = suggestions[clip.id]?.stars ?? clip.suggestedRating
+      else { continue }
       project.clips[index].applyRating(suggested)
     }
   }
@@ -40,24 +43,29 @@ final class LibraryAnalysisCoordinator {
     project: @escaping () -> ClipVaultProject,
     resolvedMediaURL: @escaping (Clip) -> URL?,
     replaceClip: @escaping (UUID, Clip) -> Void,
-    save: @escaping () -> Void
+    save: @escaping () -> Void,
+    finished: @escaping () -> Void = {}
   ) {
     let tuning = AppSettings().performanceTuning()
     let mode = requestedMode == .off ? tuning.analysisMode : requestedMode
-    guard mode != .off else { return }
+    guard mode != .off else { return finished() }
     analysisTask?.cancel()
     let orderedIDs = prioritize(ids: ids, activeSelectionIDs: activeSelectionIDs)
     analysisTask = Task(priority: tuning.backgroundPriority) { [weak self] in
+      defer { finished() }
       guard let self else { return }
       for id in orderedIDs {
         if Task.isCancelled { break }
         let current = project()
         guard let clip = current.clips.first(where: { $0.id == id }) else { continue }
         guard clip.copyStatus != .pending, clip.copyStatus != .copying else { continue }
-        guard resolvedMediaURL(clip) != nil else { continue }
+        guard let mediaURL = resolvedMediaURL(clip) else { continue }
+        // Use where the file is now; a drive can remount under another path.
+        var input = clip
+        input.currentPath = mediaURL.path
         let workID = await BackgroundWorkCoordinator.shared.begin(kind: .localAnalysis, label: clip.currentFilename)
         let start = Date()
-        let analyzed = await self.analysis.analyzed(clip, mode: mode)
+        let analyzed = await self.analysis.analyzed(input, mode: mode)
         await BackgroundWorkCoordinator.shared.finish(workID)
         PerformanceLogger.shared.analysis(
           duration: Date().timeIntervalSince(start),

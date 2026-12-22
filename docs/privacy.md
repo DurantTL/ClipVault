@@ -34,6 +34,10 @@ Typical local operations include copying video files, verifying copies, generati
 - We do not write thumbnails or analysis caches onto source camera cards.
 - We do not identify individuals by name from face detection.
 
+## Sharing with an outside AI app (optional)
+
+**AI and Assistants** can write a folder containing one project's clip names, ratings, tags, notes, recording times and picture-check results, and one still picture per clip if you turn that on. Videos and folder locations are not included. SlateBox only writes this folder where you choose, and only when you ask; it does not send it anywhere. If you let an AI app such as Claude Duet read the folder, that app's own privacy policy applies to what it reads. Stills may show faces. Delete the folder to stop sharing it.
+
 ## Data stored on your Mac
 
 SlateBox stores project and cache data locally, including:

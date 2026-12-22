@@ -118,10 +118,14 @@ extension LibraryViewModel {
   }
 
   func cancelAnalysis() {
+    isAnalyzing = false
     analysisCoordinator.cancel()
   }
 
   func analyzeClips(ids: [UUID], requestedMode: LocalAnalysisMode) {
+    analysisRun += 1
+    let run = analysisRun
+    isAnalyzing = true
     analysisCoordinator.analyzeClips(
       ids: ids,
       requestedMode: requestedMode,
@@ -132,7 +136,11 @@ extension LibraryViewModel {
         guard let self, let updatedIndex = self.project.clips.firstIndex(where: { $0.id == id }) else { return }
         self.project.clips[updatedIndex].adoptAnalysis(from: analyzed)
       },
-      save: { [weak self] in self?.save() }
+      save: { [weak self] in self?.save() },
+      finished: { [weak self] in
+        guard let self, self.analysisRun == run else { return }
+        self.isAnalyzing = false
+      }
     )
   }
 

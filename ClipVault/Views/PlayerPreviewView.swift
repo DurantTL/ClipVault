@@ -84,6 +84,7 @@ struct PlayerPreviewView: View {
     }
     vm.load(url: url, clip: clip)
     vm.preload(urls: library.previewNeighborURLs(for: clip))
+    if let start = library.takePreviewStart() { vm.seek(to: start) }
     if autoplay { vm.player?.play() }
   }
 }

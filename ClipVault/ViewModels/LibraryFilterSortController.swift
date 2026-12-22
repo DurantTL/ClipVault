@@ -45,6 +45,17 @@ final class LibraryFilterSortController {
     }
   }
 
+  /// Every word has to appear somewhere in what is known about the clip.
+  func matchesSearch(_ clip: Clip, words: [String]) -> Bool {
+    guard !words.isEmpty else { return true }
+    let text = ([
+      clip.currentFilename, clip.originalFilename, clip.title, clip.description, clip.location, clip.scene,
+      clip.shotType, clip.customNotes, clip.cameraLabel, clip.camera, clip.cameraOperator,
+      clip.assignedFolder ?? "", clip.cullStatus.label,
+    ] + clip.productionTags + clip.people + clip.automaticTags).joined(separator: "\n")
+    return words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+  }
+
   func sorted(_ clips: [Clip], option: ClipSortOption, ascending: Bool) -> [Clip] {
     let sorted: [Clip]
     switch option {
@@ -67,9 +78,11 @@ final class LibraryFilterSortController {
     from project: ClipVaultProject,
     filter: String,
     sortOption: ClipSortOption,
-    ascending: Bool
+    ascending: Bool,
+    search: String = ""
   ) -> [Clip] {
-    let clips = project.clips.filter { matchesFilter($0, filter: filter) }
+    let words = search.split(whereSeparator: \.isWhitespace).map(String.init)
+    let clips = project.clips.filter { matchesFilter($0, filter: filter) && matchesSearch($0, words: words) }
     return sorted(clips, option: sortOption, ascending: ascending)
   }
 

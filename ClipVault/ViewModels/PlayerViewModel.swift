@@ -29,6 +29,11 @@ import Foundation
     }
   }
 
+  func seek(to seconds: Double) {
+    player?.seek(
+      to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+  }
+
   func stop() {
     player?.pause()
     player = nil
