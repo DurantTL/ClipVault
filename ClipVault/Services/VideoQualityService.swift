@@ -19,7 +19,7 @@ struct VideoSection: Codable, Equatable, Sendable {
   /// dark on purpose is not marked down clip after clip.
   func light(typicalBrightness: Double? = nil) -> Double {
     func score(around target: Double) -> Double {
-      max(0, 100 - max(0, abs(brightness - target) - 0.12) * 280)
+      max(0, 100 - max(0, abs(brightness - target) - 0.12) * 350)
     }
     let absolute = max(0, score(around: 0.45) - clipped * 120)
     guard let typicalBrightness else { return absolute }
