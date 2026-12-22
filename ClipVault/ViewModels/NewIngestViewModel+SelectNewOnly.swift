@@ -30,8 +30,9 @@ extension NewIngestViewModel {
     clearSessionSelectionPreservingNewOnlyPreference()
   }
 
-  /// Apply preflight statuses: only `.newMedia` is selected.
-  /// Already-imported and review statuses stay visible but unselected.
+  /// Apply preflight statuses: new media, plus clips that reuse a name but have
+  /// a different size. Already-imported clips and possible duplicates stay
+  /// visible but unselected.
   func applyNewOnlySelection(from results: [UUID: PreflightClipResult]) {
     prefersNewOnlySelection = true
     guard !results.isEmpty else {
@@ -41,8 +42,8 @@ extension NewIngestViewModel {
     for sessionIndex in sessions.indices {
       for clipIndex in sessions[sessionIndex].clips.indices {
         let clipID = sessions[sessionIndex].clips[clipIndex].id
-        // Only explicit New is selected. Missing results are not treated as New.
-        sessions[sessionIndex].clips[clipIndex].selected = results[clipID]?.status.isNew == true
+        // Missing results are not treated as New.
+        sessions[sessionIndex].clips[clipIndex].selected = results[clipID]?.status.shouldSelectByDefault == true
       }
       sessions[sessionIndex].selected =
         sessions[sessionIndex].clips.contains(where: { $0.selected })

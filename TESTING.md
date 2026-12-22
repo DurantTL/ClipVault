@@ -60,6 +60,17 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] Filling the destination mid-copy shows an out-of-space/resume message
 - [ ] Revoking source or destination access shows a grant-access/resume message
 
+## Copy protection
+
+- [ ] Rate and tag clips while Resume Ingest and Retry Backups run; every change is still there afterwards and after reopening
+- [ ] Rate a clip while local analysis is running on it; the rating stays
+- [ ] Quit during an ingest shows a warning; Keep Copying continues, Quit Anyway leaves a resumable project
+- [ ] The Mac does not idle-sleep during a long copy
+- [ ] A backup folder on the source card disables Start Ingest
+- [ ] With two library windows open, number keys rate only in the active one, including while its preview is open
+- [ ] Stop during Resume leaves a resumable project
+- [ ] Home returns to all projects; opening another project shows the right clips
+
 ## Library
 
 - [ ] Grid is the main workspace

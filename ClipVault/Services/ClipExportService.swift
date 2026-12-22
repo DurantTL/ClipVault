@@ -53,6 +53,8 @@ final class ClipExportService {
   ) async -> ClipExportSummary {
     var summary = ClipExportSummary(destination: destination)
     let workID = await BackgroundWorkCoordinator.shared.begin(kind: .export, label: destination.lastPathComponent)
+    let activity = CriticalWork.shared.begin("Copying clips to an edit folder")
+    defer { CriticalWork.shared.end(activity) }
     // Task cancellation does not reach the detached copy task by itself.
     let cancelled = OSAllocatedUnfairLock(initialState: false)
     let copier = self.copier

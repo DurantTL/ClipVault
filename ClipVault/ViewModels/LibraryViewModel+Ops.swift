@@ -28,12 +28,25 @@ extension LibraryViewModel {
     save()
   }
 
+  /// Moving files while they are being copied or backed up would pull them out
+  /// from under the copy.
+  private func refuseMoveWhileCopying() -> Bool {
+    guard isCopying else { return false }
+    operationError = "Wait for the copy to finish, or stop it, before moving clips."
+    canRetryProjectSave = false
+    return true
+  }
+
   func moveSelected(to folder: String) {
+    guard !refuseMoveWhileCopying() else { return }
+    var continuingBatch = false
     for id in activeSelectionIDs {
       guard let i = project.clips.firstIndex(where: { $0.id == id }) else { continue }
       do {
         try mover.move(
-          clip: &project.clips[i], to: folder, projectFolder: security.projectFolderURL(for: project))
+          clip: &project.clips[i], to: folder, projectFolder: security.projectFolderURL(for: project),
+          continuingBatch: continuingBatch)
+        continuingBatch = true
       } catch {
         project.clips[i].errorMessage = error.localizedDescription
       }
@@ -42,10 +55,12 @@ extension LibraryViewModel {
   }
 
   func undoMove() {
+    guard !refuseMoveWhileCopying() else { return }
     do {
       try mover.undo(project: &project)
       save()
     } catch {
+      save()
       operationError = "The last move could not be undone: \(error.localizedDescription)"
       canRetryProjectSave = false
     }
@@ -59,18 +74,38 @@ extension LibraryViewModel {
     NSWorkspace.shared.activateFileViewerSelecting(urls.isEmpty ? [security.projectFolderURL(for: project)] : urls)
   }
 
+  /// Merges copy progress into the open project and saves the result, so edits
+  /// made during the copy survive both in memory and on disk.
+  func applyIngestCheckpoint(_ snapshot: ClipVaultProject) throws {
+    project.adoptIngestProgress(from: snapshot, since: ingestCheckpointBase ?? snapshot)
+    ingestCheckpointBase = snapshot
+    try store.save(project)
+  }
+
+  func stopCopying() { ingestService.cancel() }
+
+  private func finishCopying() {
+    ingestCheckpointBase = nil
+    copyProgress = nil
+  }
+
   func resumeIngest() {
-    guard !isResumingIngest else { return }
+    guard !isCopying else { return }
     Task {
       isResumingIngest = true
       operationError = nil
       canRetryProjectSave = false
-      defer { isResumingIngest = false }
+      ingestCheckpointBase = project
+      defer {
+        isResumingIngest = false
+        finishCopying()
+      }
       do {
-        project = try await ingestService.resume(
+        _ = try await ingestService.resume(
           project: project,
-          settings: AppSettings()
-        ) { _ in }
+          settings: AppSettings(),
+          checkpoint: { try self.applyIngestCheckpoint($0) }
+        ) { self.copyProgress = $0 }
         if project.failedClipCount > 0 {
           operationError = "Resume finished with \(project.failedClipCount) clip\(project.failedClipCount == 1 ? "" : "s") still needing attention. Reconnect missing storage, then retry the ingest."
         }
@@ -99,14 +134,22 @@ extension LibraryViewModel {
   }
 
   func retryBackups() {
-    guard !isRetryingBackups else { return }
+    guard !isCopying else { return }
     Task {
       isRetryingBackups = true
       operationError = nil
       canRetryProjectSave = false
-      defer { isRetryingBackups = false }
+      ingestCheckpointBase = project
+      defer {
+        isRetryingBackups = false
+        finishCopying()
+      }
       do {
-        project = try await ingestService.retryBackups(project: project, settings: AppSettings()) { _ in }
+        _ = try await ingestService.retryBackups(
+          project: project,
+          settings: AppSettings(),
+          checkpoint: { try self.applyIngestCheckpoint($0) }
+        ) { self.copyProgress = $0 }
         let remaining = backupsNeedingRetry
         if remaining > 0 {
           operationError = "\(remaining) clip\(remaining == 1 ? "" : "s") still need a backup copy. Reconnect the backup destination, then try again."

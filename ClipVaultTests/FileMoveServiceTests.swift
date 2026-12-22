@@ -112,4 +112,19 @@ final class FileMoveServiceTests: XCTestCase {
     XCTAssertEqual(clip.currentFilename, before.currentFilename)
     XCTAssertNil(clip.assignedFolder)
   }
+
+  func testUndoRestoresEveryClipInABatch() throws {
+    var project = makeProject(clips: [try makeClip(named: "A001.MP4"), try makeClip(named: "A002.MP4")])
+    let originals = project.clips.map(\.currentPath)
+    let mover = FileMoveService()
+    try mover.move(clip: &project.clips[0], to: "Sermon", projectFolder: projectFolder)
+    try mover.move(
+      clip: &project.clips[1], to: "Sermon", projectFolder: projectFolder, continuingBatch: true)
+
+    try mover.undo(project: &project)
+
+    XCTAssertEqual(project.clips.map(\.currentPath), originals)
+    XCTAssertTrue(originals.allSatisfy { FileManager.default.fileExists(atPath: $0) })
+    XCTAssertNil(mover.lastMove)
+  }
 }

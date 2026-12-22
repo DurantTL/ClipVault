@@ -147,7 +147,7 @@ jobs:
           if [ "$SIGNED" = "true" ]; then
             SIGNING_NOTE="This build is Developer ID signed."
           else
-            SIGNING_NOTE="This build is unsigned (signing secrets not configured). To open it, right-click the app and choose Open the first time."
+            SIGNING_NOTE="This build is unsigned (signing secrets not configured). To open it, try once, then go to System Settings > Privacy & Security and choose Open Anyway."
           fi
           if [ "$NOTARIZED" = "true" ]; then
             SIGNING_NOTE="$SIGNING_NOTE Notarized and stapled."

@@ -219,3 +219,25 @@ struct ClipVaultProject: Identifiable, Codable {
     return .notStarted
   }
 }
+
+extension ClipVaultProject {
+  /// Applies a checkpoint from a running resume or backup retry. Only clips the
+  /// copy changed since `base` are touched, and only their ingest-owned fields.
+  mutating func adoptIngestProgress(from snapshot: ClipVaultProject, since base: ClipVaultProject) {
+    ingestStatus = snapshot.ingestStatus
+    ingestIncomplete = snapshot.ingestIncomplete
+    canResumeIngest = snapshot.canResumeIngest
+    totalSelectedClips = snapshot.totalSelectedClips
+    copiedClipCount = snapshot.copiedClipCount
+    verifiedClipCount = snapshot.verifiedClipCount
+    failedClipCount = snapshot.failedClipCount
+    pendingClipCount = snapshot.pendingClipCount
+    lastIngestDate = snapshot.lastIngestDate
+    let before = Dictionary(base.clips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    let after = Dictionary(snapshot.clips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    for index in clips.indices {
+      guard let updated = after[clips[index].id], updated != before[updated.id] else { continue }
+      clips[index].adoptIngestState(from: updated)
+    }
+  }
+}

@@ -54,7 +54,7 @@ Releases are cut by pushing a version tag:
 git tag v1.0.0 && git push origin v1.0.0
 ```
 
-The `Release SlateBox` workflow builds a Release app, runs the test suite, packages a DMG, and publishes a GitHub Release with the DMG attached. Signing and notarization run automatically when the repository secrets `MACOS_CERTIFICATE_BASE64`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_SPECIFIC_PASSWORD` are configured. Without them the workflow still publishes an unsigned DMG for testing (right-click → Open on first launch).
+The `Release SlateBox` workflow builds a Release app, runs the test suite, packages a DMG, and publishes a GitHub Release with the DMG attached. Signing and notarization run automatically when the repository secrets `MACOS_CERTIFICATE_BASE64`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_SPECIFIC_PASSWORD` are configured. Without them the workflow still publishes an unsigned DMG for testing (try to open it once, then use System Settings → Privacy & Security → Open Anyway; right-click → Open no longer works on macOS 15).
 
 DMG builds can use **Help → Check for Updates…**, which queries GitHub Releases for a newer version. This is a manual check only; there is no Sparkle auto-update.
 
@@ -109,7 +109,7 @@ Backups are copied from the verified primary destination so the card is read onc
 
 Before copying, New Ingest can compare the scanned source clips against the destination, configured backups, and recent projects. Matching is by file identity — filename, size, modified date, and duration where available — never by folder location, so renamed project folders do not defeat detection.
 
-Each clip is classified as New, Already at Destination, Already in Project, Already on Backup, Possible Duplicate, or Same Name Different Size. The selection can automatically keep only new media. Preflight never modifies media, and ingest still uses safe `_1`/`_2` naming regardless of the result.
+Each clip is classified as New, Already at Destination, Already in Project, Already on Backup, Possible Duplicate, or Same Name Different Size. The selection can automatically keep only media that still needs copying. A clip that reuses a name but has a different size counts as different footage and stays selected; possible duplicates are left unselected, with a warning next to Start Ingest. Preflight never modifies media, and ingest still uses safe `_1`/`_2` naming regardless of the result.
 
 ## Verification
 
@@ -175,7 +175,7 @@ The grid supports ⌘-click, ⇧-click range select, ⌘A, and Escape. Batch act
 
 ### Partial libraries
 
-Partial ingest libraries show a banner with **Resume Ingest** and **Reveal Project Folder**. Resume retries every unfinished or failed clip. Pending clips stay in project metadata as non-destructive records and are not previewed unless a destination file exists.
+Partial ingest libraries show a banner with **Resume Ingest** and **Reveal Project Folder**. Resume retries every unfinished or failed clip. A copy that did not match its original is renamed to `<name>.unverified` and the clip is copied again. You can keep rating and tagging during a resume; moving clips waits until it finishes. Pending clips stay in project metadata as non-destructive records and are not previewed unless a destination file exists.
 
 ### Responsiveness
 
@@ -262,6 +262,8 @@ These hold for every feature. They are enforced in code and covered by the CI te
 
 - A known destination capacity smaller than the selected media blocks Start Ingest. When a NAS cannot report capacity, SlateBox shows an advisory rather than incorrectly blocking the job.
 - Low remaining space is called out before copying starts.
+- Backup folders are checked before copying: one on the source card blocks Start Ingest, and a missing folder, too little space, or sharing a drive with another copy shows a warning.
+- The Mac does not idle-sleep during a copy, and quitting asks first. Closing a laptop lid still puts it to sleep; resume the ingest afterwards.
 - Disk-full, disconnected-volume, lost-permission, and read-only errors produce recovery instructions instead of raw filesystem messages.
 - Failed and canceled ingests stay marked incomplete and reopenable. Valid partial files are retained for a verified resume, and source media remains untouched.
 - Project-save and report-export failures appear in the library. A failed project save can be retried after reconnecting the volume or freeing space.

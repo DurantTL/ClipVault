@@ -76,6 +76,10 @@ final class PreflightMediaCheckTests: XCTestCase {
 
     XCTAssertEqual(results[sourceID]?.status, .sameNameDifferentSize)
     XCTAssertTrue(results[sourceID]?.status.needsReview == true)
+    // Cameras reuse names, so this is new footage and must not be left behind.
+    XCTAssertTrue(results[sourceID]?.status.shouldSelectByDefault == true)
+    XCTAssertFalse(PreflightClipStatus.possibleDuplicate.shouldSelectByDefault)
+    XCTAssertFalse(PreflightClipStatus.alreadyInDestination.shouldSelectByDefault)
   }
 
   func testPreflightRecentProjectAndBackupStatuses() async throws {

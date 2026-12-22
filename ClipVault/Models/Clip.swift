@@ -477,3 +477,82 @@ struct Clip: Identifiable, Codable, Equatable, Transferable {
     CodableRepresentation(contentType: .data)
   }
 }
+
+// MARK: - Merging background results
+
+/// Copying and analysis run for a long time on a snapshot of the project. These
+/// copy back only the fields that work owns, so ratings, tags and notes the user
+/// changes in the meantime are never replaced by the older snapshot.
+extension Clip {
+  mutating func adoptIngestState(from other: Clip) {
+    currentPath = other.currentPath
+    currentFilename = other.currentFilename
+    relativePath = other.relativePath
+    destinationRelativePath = other.destinationRelativePath
+    copyStatus = other.copyStatus
+    verificationStatus = other.verificationStatus
+    checksum = other.checksum
+    errorMessage = other.errorMessage
+    destinationRecords = other.destinationRecords
+    ingestDate = other.ingestDate
+    duration = other.duration
+    width = other.width
+    height = other.height
+    frameRate = other.frameRate
+    codec = other.codec
+    hasAudio = other.hasAudio
+    audioChannelCount = other.audioChannelCount
+    orientation = other.orientation
+    estimatedBitrate = other.estimatedBitrate
+    previewUnavailable = other.previewUnavailable
+    capturedAt = other.capturedAt
+    shotStartTime = other.shotStartTime
+    if manualShotTime == nil, other.manualShotTime == nil { shotTimeSource = other.shotTimeSource }
+    automaticTags = Set(automaticTags).union(other.automaticTags).sorted()
+  }
+
+  mutating func adoptAnalysis(from other: Clip) {
+    analysisStatus = other.analysisStatus
+    focusScore = other.focusScore
+    focusConfidence = other.focusConfidence
+    sampledFrameCount = other.sampledFrameCount
+    focusWarning = other.focusWarning
+    maxFaceCount = other.maxFaceCount
+    averageFaceCount = other.averageFaceCount
+    hasFaces = other.hasFaces
+    hasCloseFace = other.hasCloseFace
+    faceVisibilityScore = other.faceVisibilityScore
+    uniqueFaceAppearanceCount = other.uniqueFaceAppearanceCount
+    uniqueFaceConfidence = other.uniqueFaceConfidence
+    largestFaceCoveragePercent = other.largestFaceCoveragePercent
+    bestFaceFrameTime = other.bestFaceFrameTime
+    possibleGroupShot = other.possibleGroupShot
+    lowFaceVisibility = other.lowFaceVisibility
+    facePartiallyVisible = other.facePartiallyVisible
+    stabilityScore = other.stabilityScore
+    possiblyShaky = other.possiblyShaky
+    shakeScore = other.shakeScore
+    motionScore = other.motionScore
+    highMotion = other.highMotion
+    brightnessScore = other.brightnessScore
+    contrastScore = other.contrastScore
+    darkFramePercentage = other.darkFramePercentage
+    brightFramePercentage = other.brightFramePercentage
+    exposureWarning = other.exposureWarning
+    whiteBalanceKelvin = other.whiteBalanceKelvin
+    whiteBalanceTint = other.whiteBalanceTint
+    whiteBalanceConfidence = other.whiteBalanceConfidence
+    whiteBalanceSource = other.whiteBalanceSource
+    automaticTags = other.automaticTags
+    // Never hide a copy or backup problem behind an analysis failure.
+    if errorMessage == nil, other.analysisStatus == .failed { errorMessage = other.errorMessage }
+  }
+
+  /// Root of the card or folder this clip was copied from, when it is known.
+  var sourceRootURL: URL? {
+    let path = sourcePath.isEmpty ? originalSourcePath : sourcePath
+    let suffix = "/" + sourceRelativePath
+    guard !sourceRelativePath.isEmpty, path.hasSuffix(suffix), path.count > suffix.count else { return nil }
+    return URL(fileURLWithPath: String(path.dropLast(suffix.count)), isDirectory: true)
+  }
+}

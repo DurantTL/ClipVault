@@ -5,10 +5,10 @@ struct IngestProgressView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("Copying file \(progress.currentIndex) of \(progress.totalCount)")
+      Text("\(progress.message) — file \(progress.currentIndex) of \(progress.totalCount)")
       Text(progress.currentFilename).font(.headline).lineLimit(1)
-      ProgressView(value: progress.fraction)
-      ProgressView(value: progress.fraction) { Text("Current file progress") }
+      ProgressView(value: progress.fileFraction) { Text("Current file") }
+      ProgressView(value: progress.fraction) { Text("All files") }
       Text("Overall: \(Int(progress.fraction * 100))%")
       Text("\(FileSizeFormatterUtil.string(progress.copiedBytes)) of \(FileSizeFormatterUtil.string(progress.totalBytes)) • \(FileSizeFormatterUtil.string(Int64(progress.bytesPerSecond)))/s")
         .font(.caption)

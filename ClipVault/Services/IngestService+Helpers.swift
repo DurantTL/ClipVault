@@ -97,6 +97,7 @@ extension IngestService {
     primaryFile: URL,
     projectFolder: URL,
     relativePath: String,
+    source: URL?,
     settings: AppSettings,
     roles: Set<DestinationRole>? = nil,
     progress: @escaping @MainActor (IngestProgress) -> Void
@@ -147,6 +148,26 @@ extension IngestService {
         continue
       }
 
+      // The card is read-only to us, so a backup must never land on it either.
+      if let source,
+        SourceDestinationGuard.conflict(
+          source: source,
+          destination: root,
+          sourceLooksLikeCard: SourceScanner().detectCardType(source: source) != .generic
+        ) != nil {
+        results.append(BackupCopyResult(
+          role: role, rootPath: root.path,
+          warning: "\(label) is on the source card. Choose a folder on a different drive."))
+        continue
+      }
+      let backupFolder = root.appendingPathComponent(projectFolder.lastPathComponent, isDirectory: true)
+      if SafeFilename.isContained(backupFolder, in: projectFolder) {
+        results.append(BackupCopyResult(
+          role: role, rootPath: root.path,
+          warning: "\(label) is the same folder as the primary destination. Choose a different folder."))
+        continue
+      }
+
       do {
         let destination = SafeFilename.uniqueURL(
           for: root
@@ -163,7 +184,8 @@ extension IngestService {
           currentFilename: primaryFile.lastPathComponent,
           copiedBytes: 0,
           totalBytes: size,
-          message: "Copying \(label)"
+          message: "Copying \(label)",
+          fileTotalBytes: size
         ))
         let resumedFromPartial = StreamingCopyService.hasPartial(for: destination)
         _ = try await self.copyService.copy(
@@ -176,17 +198,21 @@ extension IngestService {
             currentFilename: primaryFile.lastPathComponent,
             copiedBytes: copied,
             totalBytes: size,
-            message: "Copying \(label)"
+            message: "Copying \(label)",
+            fileCopiedBytes: copied,
+            fileTotalBytes: size
           ))
         }
         await progress(IngestProgress(
           currentFilename: primaryFile.lastPathComponent,
           copiedBytes: size,
           totalBytes: size,
-          message: "Verifying \(label)"
+          message: "Verifying \(label)",
+          fileCopiedBytes: size,
+          fileTotalBytes: size
         ))
         let verificationMode: VerificationMode = resumedFromPartial ? .strong : settings.verificationMode
-        let outcome = try await self.verifier.verify(
+        let outcome = try await self.verifyCopy(
           source: primaryFile,
           destination: destination,
           mode: verificationMode
@@ -213,6 +239,7 @@ extension IngestService {
     project: inout ClipVaultProject,
     projectFolder: URL,
     settings: AppSettings,
+    checkpoint: Checkpoint? = nil,
     progress: @escaping @MainActor (IngestProgress) -> Void
   ) async throws {
     let configured = Self.configuredBackupRoles(for: settings)
@@ -234,6 +261,7 @@ extension IngestService {
           primaryFile: primaryFile,
           projectFolder: projectFolder,
           relativePath: clip.relativePath,
+          source: clip.sourceRootURL,
           settings: settings,
           roles: missing,
           progress: progress
@@ -249,7 +277,7 @@ extension IngestService {
         clip.errorMessage = nil
       }
       project.clips[index] = clip
-      try store.save(project)
+      try await persist(project, checkpoint)
     }
   }
 
@@ -258,8 +286,11 @@ extension IngestService {
   func retryBackups(
     project: ClipVaultProject,
     settings: AppSettings,
+    checkpoint: Checkpoint? = nil,
     progress: @escaping @MainActor (IngestProgress) -> Void
   ) async throws -> ClipVaultProject {
+    let activity = CriticalWork.shared.begin("Copying backups")
+    defer { CriticalWork.shared.end(activity) }
     resetControlState()
     copyService.isCancelled = { [weak self] in self?.isCancelledNow ?? false }
     copyService.isPaused = { [weak self] in self?.isPausedNow ?? false }
@@ -267,8 +298,9 @@ extension IngestService {
     return try await security.withAccessAsync(to: projectFolder) {
       var updated = project
       try await self.retryIncompleteBackups(
-        project: &updated, projectFolder: projectFolder, settings: settings, progress: progress)
-      try self.store.save(updated)
+        project: &updated, projectFolder: projectFolder, settings: settings,
+        checkpoint: checkpoint, progress: progress)
+      try await self.persist(updated, checkpoint)
       return updated
     }
   }

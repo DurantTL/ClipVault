@@ -39,6 +39,25 @@ All notable changes to this project are documented here. The format follows
   published GitHub Release.
 
 ### Fixed
+- Ratings, tags and notes changed during Resume, Retry Backups or local analysis
+  are no longer overwritten when that work finishes.
+- Preflight keeps clips selected when they reuse a filename but have a different
+  size (cameras restart numbering after a format), and New Ingest warns when
+  possible duplicates will not be copied.
+- A copy that fails verification is set aside as `<name>.unverified`, and Resume
+  copies the clip again instead of failing on the same bad file forever.
+- Start Ingest cannot be started twice for the same card.
+- A backup folder on the source card is refused. Missing backup folders, low
+  backup space and backups on the same drive as another copy are called out.
+- Keyboard rating and navigation commands only affect the active window.
+- The Mac stays awake while copying, and quitting during a copy asks first.
+- Undo Last Move restores every clip from a batch move.
+- Resumed clips get duration, resolution and codec, and clips record their ingest
+  date, so Ingest Order sorting works.
+- Ingest progress shows the current file and the total separately; Resume and
+  Retry Backups show progress and can be stopped.
+- The library has a Home button, and a new ingest opens as its own library.
+- Unsigned-build instructions match macOS 15.
 - Edit-folder exports now use the same streaming copy as ingest and verify each
   copy (using the Verification mode from Settings) before it counts. A copy that
   fails verification is kept as `<name>.unverified` so an editor never imports
