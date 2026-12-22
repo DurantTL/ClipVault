@@ -232,6 +232,19 @@ struct BatchMetadataEdit {
     save()
   }
 
+  func setSeparatedClips(_ ids: [UUID]) {
+    project.separatedClipIDs = Array(Set(ids))
+    save()
+  }
+
+  /// Copied clips that have no results from the current checks.
+  var clipsNeedingAnalysis: [UUID] {
+    project.clips.filter {
+      ($0.copyStatus == .copied || $0.verificationStatus == .verified)
+        && ($0.analysisStatus == .notAnalyzed || $0.analysisStatus == .canceled || $0.needsNewAnalysis)
+    }.map(\.id)
+  }
+
   /// Applies suggestions the user accepted from an outside assistant.
   func accept(_ suggestions: [AssistantSuggestion]) {
     for suggestion in suggestions {

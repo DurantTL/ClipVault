@@ -69,6 +69,9 @@ struct ReviewView: View {
       if let clip {
         Text(caption(for: clip))
           .foregroundStyle(.secondary)
+        if let problem = clip.soundProblem {
+          Label("Sound: \(problem)", systemImage: "speaker.slash").foregroundStyle(.orange)
+        }
       }
       decisions
       filmstrip

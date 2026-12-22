@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Sound checks: silence, very low level, distortion, and a silent left or right
+  channel are shown in the review screen, Suggested Ratings, the inspector and the
+  analysis report. Sound only affects suggested ratings if "Clear sound" is on.
+- Similar Takes: clips from one camera that look alike and were recorded close
+  together are grouped for comparison. Keep the best take and mark the unrated
+  others in one step, with undo. Nothing is hidden, and clips can be taken out of a
+  group. Clips checked by an earlier version need a new check first.
 - Simple and Full views, with a switch in the library and in New Ingest. Simple
   is one question and one button; Full keeps every control. New and existing
   installs open in Simple, and the choice is remembered.

@@ -20,7 +20,7 @@ struct SuggestedRatingsView: View {
   var body: some View {
     let suggestions = vm.project.suggestions()
     let waiting = clips.filter { handled[$0.id] == nil && suggestions[$0.id] != nil }
-    let unchecked = clips.filter { suggestions[$0.id] == nil && $0.analysisStatus != .failed }
+    let unchecked = clips.filter { ($0.needsNewAnalysis || suggestions[$0.id] == nil) && $0.analysisStatus != .failed }
     HStack(spacing: 0) {
       VStack(alignment: .leading, spacing: 14) {
         header(waiting: waiting, unchecked: unchecked, suggestions: suggestions)
@@ -82,8 +82,8 @@ struct SuggestedRatingsView: View {
   }
 
   private func status(waiting: Int, unchecked: Int) -> String {
-    if vm.isAnalyzing { return "Checking pictures. You can keep working." }
-    if unchecked > 0, waiting == 0 { return "Check the pictures to get suggestions. Clips you already rated stay as they are." }
+    if vm.isAnalyzing { return "Checking clips. You can keep working." }
+    if unchecked > 0, waiting == 0 { return "Check the clips to get suggestions. Clips you already rated stay as they are." }
     if waiting == 0 { return "Nothing is waiting for you." }
     return "\(waiting) clip\(waiting == 1 ? " is" : "s are") waiting for you. Clips you already rated stay as they are."
   }
@@ -104,6 +104,9 @@ struct SuggestedRatingsView: View {
         Text((changedStars[clip.id] == nil ? "" : "Changed by you. ") + suggestion.reason)
           .font(.callout)
           .foregroundStyle(.secondary)
+        if let problem = clip.soundProblem {
+          Label("Sound: \(problem)", systemImage: "speaker.slash").font(.callout).foregroundStyle(.orange)
+        }
         if let best = suggestion.bestPart, let text = suggestion.bestPartText {
           Button(text, systemImage: "play.fill") {
             dismiss()
@@ -160,6 +163,9 @@ struct SuggestedRatingsView: View {
       Toggle("Steady camera", isOn: priority(\.steady))
       Toggle("Good light", isOn: priority(\.light))
       Toggle("Faces easy to see", isOn: priority(\.faces))
+      Divider()
+      Text("Extra").font(.headline)
+      Toggle("Clear sound", isOn: priority(\.sound))
       Text("Change these and the suggestions update. They are advice only, and can be wrong about a shot you made soft, dark or shaky on purpose.")
         .font(.callout)
         .foregroundStyle(.secondary)
@@ -182,7 +188,7 @@ struct SuggestedRatingsView: View {
         var priorities = vm.project.ratingPriorities ?? RatingPriorities()
         priorities[keyPath: keyPath] = value
         // At least one has to stay on, or there is nothing to suggest from.
-        guard priorities.sharp || priorities.steady || priorities.light || priorities.faces else { return }
+        guard priorities.sharp || priorities.steady || priorities.light || priorities.faces || priorities.sound else { return }
         vm.setRatingPriorities(priorities)
       })
   }

@@ -272,6 +272,7 @@ struct LocalAnalysisService {
     if ClipTagRules.isLargeFile(clip) { tags.insert("Large File") }
     if ClipTagRules.isSony(clip) { tags.insert("Sony") }
     if clip.originalSourcePath.localizedCaseInsensitiveContains("/DCIM/") { tags.insert("Canon/DCF") }
+    for problem in clip.audioHealth?.problems ?? [] { tags.insert(problem.tag) }
     if clip.analysisStatus == .failed { tags.insert("Failed Analysis") }
     if clip.focusWarning { tags.insert("Possibly Out of Focus") }
     if let score = clip.focusScore, score >= 70 { tags.insert("Sharp Clips") }
@@ -313,7 +314,7 @@ struct LocalAnalysisService {
     guard mode != .off else { return clip }
     guard FileManager.default.fileExists(atPath: clip.currentPath) else { return clip }
     clip.analysisStatus = .analyzing
-    clip.automaticTags.removeAll { Self.pictureTags.contains($0) }
+    clip.automaticTags.removeAll { Self.pictureTags.contains($0) || AudioHealth.tags.contains($0) }
     // Frame reads run inside a security scope like MetadataService.enrich, so
     // analysis keeps working for projects on sandboxed external/NAS volumes.
     let mediaURL = URL(fileURLWithPath: clip.currentPath)
@@ -331,6 +332,10 @@ struct LocalAnalysisService {
         // inexpensive analysis result; it simply falls back to the small frame.
         let faceSamples = (try? await sampler.faceSamples(for: mediaURL, mode: mode, duration: clip.duration)) ?? samples
         await FaceAnalysisService().apply(to: &clip, samples: faceSamples)
+        // The middle of the clip, away from someone walking to or from the camera.
+        clip.look = faceSamples.isEmpty ? nil : ClipLook.make(from: faceSamples[faceSamples.count / 2].image)
+        try await checkSound(&clip, url: mediaURL, mode: mode)
+        clip.analysisVersion = Clip.currentAnalysisVersion
         clip.analysisStatus = .complete
       }
     } catch is CancellationError {
@@ -341,5 +346,19 @@ struct LocalAnalysisService {
     }
     clip.automaticTags = tags(for: clip)
     return clip
+  }
+
+  /// Sound that cannot be read does not spoil the picture results; it is
+  /// recorded as unchecked instead.
+  private func checkSound(_ clip: inout Clip, url: URL, mode: LocalAnalysisMode) async throws {
+    do {
+      clip.audioHealth = try await AudioHealthService().check(
+        url: url, mode: mode, duration: max(clip.duration ?? 0, 0.5))
+      clip.hasAudio = clip.audioHealth != nil
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch {
+      clip.audioHealth = AudioHealth(channels: [], checkedSeconds: 0)
+    }
   }
 }

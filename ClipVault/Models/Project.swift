@@ -45,6 +45,8 @@ struct ClipVaultProject: Identifiable, Codable {
   var extraFiles: [ExtraFile] = []
   /// What rating suggestions look for in this project; nil means everything.
   var ratingPriorities: RatingPriorities?
+  /// Clips the user took out of similar-take groups.
+  var separatedClipIDs: [UUID] = []
 
   init(
     id: UUID = UUID(),
@@ -99,7 +101,7 @@ struct ClipVaultProject: Identifiable, Codable {
     case totalSelectedClips, copiedClipCount, verifiedClipCount, failedClipCount, pendingClipCount
     case lastIngestDate, canResumeIngest, sourceSessions, selectedSessionIDs, customFolders, clips
     case projectTitle, productionName, clientOrOrganization, eventName, eventDate, location
-    case cameraOperator, cameraModel, notes, defaultTags, ingestCameraCardMetadata, leftovers, extraFiles, ratingPriorities
+    case cameraOperator, cameraModel, notes, defaultTags, ingestCameraCardMetadata, leftovers, extraFiles, ratingPriorities, separatedClipIDs
     case isComplete, complete, isInProgress, wasCanceled
   }
 
@@ -168,6 +170,7 @@ struct ClipVaultProject: Identifiable, Codable {
     leftovers = (try? c.decodeIfPresent(LeftoverSummary.self, forKey: .leftovers)) ?? nil
     extraFiles = try c.decodeIfPresent([ExtraFile].self, forKey: .extraFiles) ?? []
     ratingPriorities = try c.decodeIfPresent(RatingPriorities.self, forKey: .ratingPriorities)
+    separatedClipIDs = try c.decodeIfPresent([UUID].self, forKey: .separatedClipIDs) ?? []
   }
 
   func encode(to encoder: Encoder) throws {
@@ -208,6 +211,7 @@ struct ClipVaultProject: Identifiable, Codable {
     try container.encodeIfPresent(ingestCameraCardMetadata, forKey: .ingestCameraCardMetadata)
     try container.encodeIfPresent(leftovers, forKey: .leftovers)
     try container.encodeIfPresent(ratingPriorities, forKey: .ratingPriorities)
+    if !separatedClipIDs.isEmpty { try container.encode(separatedClipIDs, forKey: .separatedClipIDs) }
     if !extraFiles.isEmpty { try container.encode(extraFiles, forKey: .extraFiles) }
   }
 

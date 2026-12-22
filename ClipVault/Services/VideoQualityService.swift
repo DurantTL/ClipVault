@@ -297,6 +297,25 @@ struct RatingPriorities: Codable, Equatable {
   var steady = true
   var light = true
   var faces = true
+  /// Off unless chosen: this is mainly about the picture.
+  var sound = false
+
+  init(sharp: Bool = true, steady: Bool = true, light: Bool = true, faces: Bool = true, sound: Bool = false) {
+    self.sharp = sharp
+    self.steady = steady
+    self.light = light
+    self.faces = faces
+    self.sound = sound
+  }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    sharp = try c.decodeIfPresent(Bool.self, forKey: .sharp) ?? true
+    steady = try c.decodeIfPresent(Bool.self, forKey: .steady) ?? true
+    light = try c.decodeIfPresent(Bool.self, forKey: .light) ?? true
+    faces = try c.decodeIfPresent(Bool.self, forKey: .faces) ?? true
+    sound = try c.decodeIfPresent(Bool.self, forKey: .sound) ?? false
+  }
 }
 
 /// Advice only. Nothing here is applied until the user accepts it.
@@ -349,8 +368,21 @@ extension Clip {
   var sharpnessScore: Double? { Self.clipScore(sections.compactMap(\.sharpness)) }
   var steadinessScore: Double? { Self.clipScore(sections.compactMap(\.steadiness)) }
 
-  /// Analyzed by an earlier version, which could not measure shake or fine focus.
-  var needsNewAnalysis: Bool { analysisStatus == .complete && sections.isEmpty }
+  static let currentAnalysisVersion = 2
+
+  /// Analyzed by an earlier version, which did not make all of today's checks.
+  var needsNewAnalysis: Bool { analysisStatus == .complete && analysisVersion < Self.currentAnalysisVersion }
+
+  /// What is wrong with the sound, or nil when nothing is or it was not checked.
+  var soundProblem: String? {
+    guard let audioHealth, !audioHealth.problems.isEmpty else { return nil }
+    return audioHealth.summary
+  }
+
+  private var soundScore: Double? {
+    if let audioHealth { return audioHealth.channels.isEmpty ? nil : audioHealth.score }
+    return hasAudio == false ? 0 : nil
+  }
 
   func suggestion(
     priorities: RatingPriorities = RatingPriorities(), typicalBrightness: Double? = nil
@@ -365,6 +397,7 @@ extension Clip {
     if priorities.light, let light { parts.append((light, 0.25)) }
     // A shot without people is not a bad shot, so no faces counts as neutral.
     if priorities.faces { parts.append((hasFaces ? max(50, faceVisibilityScore ?? 50) : 50, 0.10)) }
+    if priorities.sound, let sound = soundScore { parts.append((sound, 0.30)) }
     let weight = parts.reduce(0) { $0 + $1.weight }
     guard weight > 0 else { return nil }
     let quality = parts.reduce(0) { $0 + $1.score * $1.weight } / weight
@@ -380,6 +413,8 @@ extension Clip {
     let average = sections.map(\.brightness).reduce(0, +) / Double(sections.count)
     note(priorities.light, light, good: "good light", bad: average < 0.45 ? "too dark" : "too bright")
     if priorities.faces, hasFaces, (faceVisibilityScore ?? 0) >= 60 { strengths.append("faces easy to see") }
+
+    note(priorities.sound, soundScore, good: "clear sound", bad: "sound problem")
 
     let unusable = priorities.sharp && priorities.steady && (sharp ?? 100) < 30 && (steady ?? 100) < 30
     return ClipSuggestion(

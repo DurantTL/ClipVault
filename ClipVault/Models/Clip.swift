@@ -142,6 +142,11 @@ struct Clip: Identifiable, Codable, Equatable, Transferable {
   var highMotion: Bool = false
   /// Picture measurements for parts of the clip, from local analysis.
   var sections: [VideoSection] = []
+  var audioHealth: AudioHealth?
+  /// What the clip looks like, for finding similar takes; see `ClipLook`.
+  var look: Data?
+  /// Which version of the local analysis produced these results.
+  var analysisVersion: Int = 0
 
   enum CodingKeys: String, CodingKey {
     case id, originalSourcePath, sourcePath, sourceBookmarkData, originalFilename, sourceRelativePath
@@ -159,7 +164,7 @@ struct Clip: Identifiable, Codable, Equatable, Transferable {
     case whiteBalanceKelvin, whiteBalanceTint, whiteBalanceConfidence, whiteBalanceSource
     case largestFaceCoveragePercent, bestFaceFrameTime, possibleGroupShot, lowFaceVisibility
     case facePartiallyVisible, uniqueFaceConfidence, shakeScore, motionScore, highMotion
-    case verified, destinationRecords, sections
+    case verified, destinationRecords, sections, audioHealth, look, analysisVersion
   }
 
   init(
@@ -300,6 +305,9 @@ struct Clip: Identifiable, Codable, Equatable, Transferable {
     motionScore = try c.decodeIfPresent(Double.self, forKey: .motionScore)
     highMotion = try c.decodeIfPresent(Bool.self, forKey: .highMotion) ?? false
     sections = try c.decodeIfPresent([VideoSection].self, forKey: .sections) ?? []
+    audioHealth = try c.decodeIfPresent(AudioHealth.self, forKey: .audioHealth)
+    look = try c.decodeIfPresent(Data.self, forKey: .look)
+    analysisVersion = try c.decodeIfPresent(Int.self, forKey: .analysisVersion) ?? 0
     if let records = try c.decodeIfPresent([DestinationCopyRecord].self, forKey: .destinationRecords) {
       destinationRecords = records
     } else {
@@ -409,6 +417,9 @@ struct Clip: Identifiable, Codable, Equatable, Transferable {
     try c.encodeIfPresent(motionScore, forKey: .motionScore)
     try c.encode(highMotion, forKey: .highMotion)
     if !sections.isEmpty { try c.encode(sections, forKey: .sections) }
+    try c.encodeIfPresent(audioHealth, forKey: .audioHealth)
+    try c.encodeIfPresent(look, forKey: .look)
+    if analysisVersion > 0 { try c.encode(analysisVersion, forKey: .analysisVersion) }
     try c.encode(destinationRecords, forKey: .destinationRecords)
   }
 
@@ -517,6 +528,10 @@ extension Clip {
 
   mutating func adoptAnalysis(from other: Clip) {
     sections = other.sections
+    audioHealth = other.audioHealth
+    look = other.look
+    analysisVersion = other.analysisVersion
+    if other.analysisStatus == .complete { hasAudio = other.hasAudio }
     analysisStatus = other.analysisStatus
     focusScore = other.focusScore
     focusConfidence = other.focusConfidence
