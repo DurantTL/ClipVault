@@ -54,7 +54,7 @@ These must stay true for every future feature:
 - Detected source picker with stable permission grants (no re-prompt for granted sources).
 - Guided ingest: session scan, Sony `PRIVATE/M4ROOT/CLIP` + Canon `DCIM` + generic detection, proxy exclusion/opt-in, individual clip selection.
 - Streaming chunked copy with `.clipvault-partial` temp files, pause/resume/cancel, and reopenable partial ingests.
-- Fast size and Strong SHA256 verification; primary + Backup 1 + Backup 2 destinations.
+- Full SHA256 (default) and fast size verification; primary + Backup 1 + Backup 2 destinations.
 - 0–5 star ratings synced with Keep/Maybe/Reject; multi-select; batch actions and bulk metadata.
 - Copy Keeps to Edit Folder; CSV reports (clip/keep/reject/verification/analysis) + project metadata JSON.
 - Aliases (symbolic links to copied project media only); editor folder handoff for Finder, DaVinci Resolve, Final Cut Pro.
@@ -82,7 +82,7 @@ No paid trust claim ships until these are done. They are the prerequisites for t
 
 1. **Destination-path containment and project-name validation** (#90) — every write must be provably inside the destination the user selected. Enforced at a single validation entry point, tested against traversal and separator injection, and applied to primary, backups, exports, aliases, reports, and cache.
 2. **Independent primary/backup destination state** (#91) — per-clip, per-destination copy and verification records. A backup failure must never obscure a verified primary copy, and a verified primary must never imply a verified backup. This is the data model that "safe to remove" and "clear to format" are computed from.
-3. **Full-content verification default** (#92) — the shipping default is a size check, which cannot detect corruption that preserves length. Hash the source once during the copy (hash-on-read) so full-content verification does not cost a second card pass, then make it the default. "Verified" in the UI, reports, and MHL output must mean full-content verification.
+3. ✅ **Full-content verification default** (#92) — SHA256 is the default. The source is hashed once during the copy, the finished copy is read back from the drive, and backups are checked against the card's hash. Measured throughput on real 4K60 media is still to be recorded in `TESTING.md`.
 
 ### Regression loop
 

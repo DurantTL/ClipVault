@@ -28,7 +28,7 @@ final class DiagnosticsReportServiceTests: XCTestCase {
 
     let report = DiagnosticsReportService().report(defaults: defaults)
 
-    XCTAssertTrue(report.contains("Verification mode: fast"))
+    XCTAssertTrue(report.contains("Verification mode: strong"))
     XCTAssertTrue(report.contains("Performance mode: Automatic"))
     XCTAssertTrue(report.contains("[Recent Projects] (0)"))
     XCTAssertTrue(report.contains("none"))

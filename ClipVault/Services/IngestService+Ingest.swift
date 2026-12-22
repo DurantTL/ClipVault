@@ -92,9 +92,12 @@ extension IngestService {
           try FileManager.default.createDirectory(
             at: destURL.deletingLastPathComponent(), withIntermediateDirectories: true)
           do {
+            // A file continued from an earlier partial copy always gets a checksum.
             let resumedFromPartial = StreamingCopyService.hasPartial(for: destURL)
-            _ = try await self.copyService.copy(
-              from: v.url, to: destURL, alreadyCopiedBytes: done, totalBytes: total
+            let copy = try await self.copyService.copyFile(
+              from: v.url, to: destURL,
+              computeChecksum: resumedFromPartial || settings.verificationMode == .strong,
+              alreadyCopiedBytes: done, totalBytes: total
             ) { copied in
               progress(
                 IngestProgress(
@@ -106,14 +109,14 @@ extension IngestService {
             }
             clip.copyStatus = .copied
             clip.verificationStatus = .copied
-            let verificationMode: VerificationMode = resumedFromPartial ? .strong : settings.verificationMode
-            await progress(
-              IngestProgress(
-                currentFilename: v.url.lastPathComponent, currentIndex: idx + 1,
-                totalCount: videos.count, copiedBytes: fileStart + v.size, totalBytes: total,
-                message: "Verifying", fileCopiedBytes: v.size, fileTotalBytes: v.size))
-            let outcome = try await self.verifyCopy(
-              source: v.url, destination: destURL, mode: verificationMode)
+            let outcome = try await self.verifyCopy(copy, at: destURL) { checked in
+              progress(
+                IngestProgress(
+                  currentFilename: v.url.lastPathComponent, currentIndex: idx + 1,
+                  totalCount: videos.count, copiedBytes: fileStart + v.size, totalBytes: total,
+                  bytesPerSecond: Double(fileStart + v.size) / max(1, Date().timeIntervalSince(started)),
+                  message: "Verifying", fileCopiedBytes: checked, fileTotalBytes: v.size))
+            }
             clip.verificationStatus = .verified
             clip.ingestDate = Date()
             // Persist strong SHA256 only - fast mode never invents a checksum.
@@ -130,6 +133,7 @@ extension IngestService {
               projectFolder: projectFolder,
               relativePath: clip.relativePath,
               source: source,
+              originalChecksum: outcome.checksum,
               settings: settings
             ) { update in
               // Backup progress is per file; keep the overall ingest position.
@@ -147,7 +151,9 @@ extension IngestService {
           } catch is CancellationError {
             clip.verificationStatus = .pending
             clip.errorMessage = "Ingest canceled safely. Resume to continue this copy."
-            clip.copyStatus = .pending
+            // A finished copy that was not verified yet is still our file, so
+            // Resume checks it instead of treating it as someone else's.
+            if clip.copyStatus != .copied { clip.copyStatus = .pending }
             clip.refreshPrimaryRecord(destinationPath: projectFolder.path)
             project.clips[idx] = clip
             project.ingestIncomplete = true

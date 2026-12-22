@@ -106,14 +106,11 @@ struct SettingsView: View {
     settingsScrollPage {
       settingsCard("Ingest Defaults") {
         settingRow(
-          "Verification mode",
-          description: "Fast compares file sizes only: it catches missing or truncated copies but not corruption that keeps the file length. Strong SHA256 compares file contents and is required for MHL reports."
+          "Full checksum verification",
+          description: "Recommended. Each copy is read back and its contents are compared using SHA256. Turn this off for faster copies that only compare file sizes, which can miss a damaged file of the right size."
         ) {
-          Picker("", selection: $settings.verificationModeRaw) {
-            ForEach(VerificationMode.allCases) { Text($0.label).tag($0.rawValue) }
-          }
-          .labelsHidden()
-          .frame(maxWidth: 260)
+          Toggle("", isOn: $settings.usesFullChecksums)
+            .labelsHidden()
         }
 
         rowDivider

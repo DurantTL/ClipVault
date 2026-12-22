@@ -28,7 +28,7 @@ struct OnboardingView: View {
     Page(
       systemImage: "checkmark.seal",
       title: "Verify the copy",
-      message: "Every copied file is verified before it counts — a fast size check by default, or strong SHA256 in Settings. Optional Backup 1 and Backup 2 destinations are copied from the verified primary so the card is read once."
+      message: "Every copied file is verified before it counts — its contents are read back and compared with what came off the card. You can switch to a faster size check in Settings. Optional Backup 1 and Backup 2 destinations are copied from the verified primary so the card is read once."
     ),
     Page(
       systemImage: "star",

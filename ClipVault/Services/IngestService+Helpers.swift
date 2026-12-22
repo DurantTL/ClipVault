@@ -92,12 +92,15 @@ extension IngestService {
 
   /// Copies the verified primary to the configured backups. `roles` limits the
   /// work to specific destinations (used by resume so a verified backup is never
-  /// re-copied); `nil` means every configured backup.
+  /// re-copied); `nil` means every configured backup. `originalChecksum` is the
+  /// checksum taken from the card, so a backup is proven against the original
+  /// without reading the card again.
   func copyBackupsIfNeeded(
     primaryFile: URL,
     projectFolder: URL,
     relativePath: String,
     source: URL?,
+    originalChecksum: String?,
     settings: AppSettings,
     roles: Set<DestinationRole>? = nil,
     progress: @escaping @MainActor (IngestProgress) -> Void
@@ -188,9 +191,10 @@ extension IngestService {
           fileTotalBytes: size
         ))
         let resumedFromPartial = StreamingCopyService.hasPartial(for: destination)
-        _ = try await self.copyService.copy(
+        let copy = try await self.copyService.copyFile(
           from: primaryFile,
           to: destination,
+          computeChecksum: resumedFromPartial || settings.verificationMode == .strong,
           alreadyCopiedBytes: 0,
           totalBytes: size
         ) { copied in
@@ -203,20 +207,18 @@ extension IngestService {
             fileTotalBytes: size
           ))
         }
-        await progress(IngestProgress(
-          currentFilename: primaryFile.lastPathComponent,
-          copiedBytes: size,
-          totalBytes: size,
-          message: "Verifying \(label)",
-          fileCopiedBytes: size,
-          fileTotalBytes: size
-        ))
-        let verificationMode: VerificationMode = resumedFromPartial ? .strong : settings.verificationMode
         let outcome = try await self.verifyCopy(
-          source: primaryFile,
-          destination: destination,
-          mode: verificationMode
-        )
+          copy, at: destination, expectedChecksum: originalChecksum
+        ) { checked in
+          progress(IngestProgress(
+            currentFilename: primaryFile.lastPathComponent,
+            copiedBytes: size,
+            totalBytes: size,
+            message: "Verifying \(label)",
+            fileCopiedBytes: checked,
+            fileTotalBytes: size
+          ))
+        }
         results.append(BackupCopyResult(role: role, rootPath: root.path, byteSize: size, outcome: outcome))
       } catch is CancellationError {
         throw CancellationError()
@@ -262,6 +264,7 @@ extension IngestService {
           projectFolder: projectFolder,
           relativePath: clip.relativePath,
           source: clip.sourceRootURL,
+          originalChecksum: clip.checksum,
           settings: settings,
           roles: missing,
           progress: progress

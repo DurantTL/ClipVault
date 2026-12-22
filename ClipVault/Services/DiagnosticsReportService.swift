@@ -30,7 +30,7 @@ struct DiagnosticsReportService {
     lines.append("Recommended analysis concurrency: \(profile.recommendedAnalysisConcurrency)")
     lines.append("")
     lines.append("[Settings]")
-    lines.append("Verification mode: \(defaults.string(forKey: "verificationMode") ?? "fast")")
+    lines.append("Verification mode: \(VerificationMode.saved(in: defaults).rawValue)")
     lines.append("Performance mode: \(defaults.string(forKey: "performanceMode") ?? PerformanceMode.automatic.rawValue)")
     lines.append("Thumbnail quality: \(defaults.string(forKey: "thumbnailQuality") ?? "balanced")")
     lines.append("Local analysis mode: \(defaults.string(forKey: "localAnalysisMode") ?? "Off")")

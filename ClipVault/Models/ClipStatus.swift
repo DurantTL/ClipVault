@@ -212,7 +212,11 @@ extension ClipVaultProject {
 enum VerificationMode: String, Codable, CaseIterable, Identifiable {
   case fast, strong
   var id: String { rawValue }
-  var label: String { self == .fast ? "Fast size check" : "Strong SHA256" }
+
+  /// The mode chosen in Settings; full checksums unless they were turned off.
+  static func saved(in defaults: UserDefaults = .standard) -> VerificationMode {
+    defaults.string(forKey: "verificationMode").flatMap(VerificationMode.init(rawValue:)) ?? .strong
+  }
 }
 
 enum ThumbnailQuality: String, Codable, CaseIterable, Identifiable {
