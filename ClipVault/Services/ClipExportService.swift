@@ -40,9 +40,9 @@ final class ClipExportService {
   private let copier = StreamingCopyService()
   private let verifier = VerificationService()
 
-  /// The verification mode chosen in Settings (fast size check unless changed).
+  /// The verification mode chosen in Settings (full checksum unless changed).
   static var defaultVerificationMode: VerificationMode {
-    VerificationMode(rawValue: UserDefaults.standard.string(forKey: "verificationMode") ?? "") ?? .fast
+    VerificationMode.saved()
   }
 
   func copyClips(
@@ -73,13 +73,15 @@ final class ClipExportService {
         do {
           try SafeFilename.assertContained(target, in: destination)
           let size = Int64((try? item.mediaURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? Int(item.clip.fileSize))
-          _ = try await withTaskCancellationHandler {
-            try await copier.copy(from: item.mediaURL, to: target, alreadyCopiedBytes: 0, totalBytes: size) { _ in }
+          let copy = try await withTaskCancellationHandler {
+            try await copier.copyFile(
+              from: item.mediaURL, to: target, computeChecksum: verificationMode == .strong,
+              alreadyCopiedBytes: 0, totalBytes: size) { _ in }
           } onCancel: {
             cancelled.withLock { $0 = true }
           }
           do {
-            let outcome = try await verifier.verify(source: item.mediaURL, destination: target, mode: verificationMode)
+            let outcome = try await verifier.verify(destination: target, against: copy)
             summary.copiedCount += 1
             summary.totalBytesCopied += item.clip.fileSize
             summary.verificationMethod = outcome.checksum == nil ? "size check" : "SHA256"

@@ -117,9 +117,10 @@ extension IngestService {
               let fileStart = completedBytes
               let fileSize = clip.expectedFileSize
               let filename = clip.currentFilename
-              _ = try await self.copyService.copy(
+              let copy = try await self.copyService.copyFile(
                 from: source,
                 to: destination,
+                computeChecksum: true,
                 alreadyCopiedBytes: completedBytes,
                 totalBytes: totalBytes
               ) { copied in
@@ -134,7 +135,19 @@ extension IngestService {
                   fileTotalBytes: fileSize
                 ))
               }
-              outcome = try await self.verifyCopy(source: source, destination: destination, mode: .strong)
+              clip.copyStatus = .copied
+              outcome = try await self.verifyCopy(copy, at: destination) { checked in
+                progress(IngestProgress(
+                  currentFilename: filename,
+                  currentIndex: position + 1,
+                  totalCount: unfinished.count,
+                  copiedBytes: fileStart + fileSize,
+                  totalBytes: totalBytes,
+                  message: "Verifying",
+                  fileCopiedBytes: checked,
+                  fileTotalBytes: fileSize
+                ))
+              }
             }
             clip.copyStatus = .copied
             clip.verificationStatus = .verified
@@ -146,7 +159,7 @@ extension IngestService {
             clip.refreshPrimaryRecord(destinationPath: projectFolder.path, method: VerificationMethod(outcome.mode))
             await self.metadata.enrich(&clip)
           } catch is CancellationError {
-            clip.copyStatus = .pending
+            if clip.copyStatus != .copied { clip.copyStatus = .pending }
             clip.verificationStatus = .pending
             clip.errorMessage = "Ingest canceled safely. Resume to continue this copy."
             clip.refreshPrimaryRecord(destinationPath: projectFolder.path)

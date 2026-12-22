@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 
 @testable import SlateBox
@@ -184,6 +185,26 @@ final class StreamingCopyServiceTests: XCTestCase {
     XCTAssertFalse(FileManager.default.fileExists(atPath: partialURL(for: destination).path), "destination conflicts must fail before transfer begins")
     XCTAssertFalse(FileManager.default.fileExists(atPath: manifestURL(for: destination).path))
     XCTAssertEqual(try Data(contentsOf: source), data, "source must never be modified")
+  }
+
+  func testResumedCopyChecksumCoversTheWholeSource() async throws {
+    let (source, data) = try makeSource(bytes: 10_240)
+    let destination = directory.appendingPathComponent("G001.MP4")
+    let cancelFlag = Flag()
+    let interrupted = StreamingCopyService(chunkSize: 1024)
+    interrupted.isCancelled = { cancelFlag.value }
+    _ = try? await interrupted.copy(
+      from: source, to: destination, alreadyCopiedBytes: 0, totalBytes: Int64(data.count)
+    ) { _ in cancelFlag.value = true }
+    XCTAssertTrue(StreamingCopyService.hasPartial(for: destination))
+
+    let result = try await StreamingCopyService(chunkSize: 1000).copyFile(
+      from: source, to: destination, computeChecksum: true,
+      alreadyCopiedBytes: 0, totalBytes: Int64(data.count)) { _ in }
+
+    let expected = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    XCTAssertEqual(result.sourceChecksum, expected)
+    XCTAssertEqual(try Data(contentsOf: destination), data)
   }
 }
 

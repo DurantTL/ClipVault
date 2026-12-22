@@ -115,16 +115,17 @@ Each clip is classified as New, Already at Destination, Already in Project, Alre
 
 | Mode | What it checks | Cost |
 |---|---|---|
-| **Fast size check** (default) | Copied file size matches the source | Does not reread the card |
-| **Strong SHA256** | Byte-level hash of source and destination | Reads both source and destination; slow for large 4K60 10-bit files |
+| **Full checksum** (default) | SHA256 of the bytes read from the source against the finished copy | Reads each copy back once; the card is read once |
+| **Fast size check** | Copied file size matches the source | No extra reading |
 
-**Decision (#92):** the default stays **Fast size check**. It is quick and does not reread the card, but it cannot detect corruption that preserves file length. To keep that trade-off honest:
+The **Full checksum verification** checkbox is in New Ingest and Settings. If you never changed the old setting, it is now on; if you chose a mode yourself, your choice is kept.
 
-- Every clip records which method verified each copy (size check or SHA256), and the library, inspector, and Verification Report CSV say so. A size-checked copy is never labeled as checksum-verified.
+- The source is hashed while it is copied. The copy is flushed to the drive, then read back while asking macOS to bypass its memory cache, and compared. Network shares and some drives may still answer from their own cache.
+- Backups are compared with the checksum taken from the card, without reading the card again.
+- Resume always uses full checksums. It rereads the source for any part copied earlier.
+- The checksum proves that the copy matches what was read from the card. It cannot detect a card or reader that returned wrong data during that single read.
+- Every clip records which method verified each copy, and the library, inspector, and Verification Report CSV say so. A size-checked copy is never labeled as checksum-verified.
 - MHL reports only list copies verified with SHA256, per destination; a backup that was only size checked gets no hash entry.
-- Choose **Strong SHA256** in Settings when you need content-level proof (for example before formatting a card or delivering an MHL).
-
-Hashing the source once during the copy, so strong verification no longer needs a second pass over the card, is still open in [#92](https://github.com/DurantTL/ClipVault/issues/92).
 
 ## Library, culling, and review
 

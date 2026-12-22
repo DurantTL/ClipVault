@@ -326,7 +326,7 @@ enum StoragePreferences {
 }
 
 final class AppSettings: ObservableObject {
-  @AppStorage("verificationMode") var verificationModeRaw = VerificationMode.fast.rawValue
+  @AppStorage("verificationMode") var verificationModeRaw = VerificationMode.strong.rawValue
   @AppStorage("preserveSourceStructure") var preserveSourceStructure = false
   @AppStorage("thumbnailQuality") var thumbnailQualityRaw = ThumbnailQuality.balanced.rawValue
   // Not yet implemented — no UI exposed until a feature consumes it.
@@ -376,7 +376,13 @@ final class AppSettings: ObservableObject {
   }
 
   var verificationMode: VerificationMode {
-    VerificationMode(rawValue: verificationModeRaw) ?? .fast
+    VerificationMode(rawValue: verificationModeRaw) ?? .strong
+  }
+
+  /// Checkbox form of `verificationMode`.
+  var usesFullChecksums: Bool {
+    get { verificationMode == .strong }
+    set { verificationModeRaw = (newValue ? VerificationMode.strong : .fast).rawValue }
   }
 
   var thumbnailQuality: ThumbnailQuality {

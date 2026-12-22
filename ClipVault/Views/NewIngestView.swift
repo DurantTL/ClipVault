@@ -261,9 +261,14 @@ struct NewIngestView: View {
           .font(.caption.bold())
           .foregroundStyle(.secondary)
         }
-        Picker("Verification Mode", selection: $settings.verificationModeRaw) {
-          ForEach(VerificationMode.allCases) { Text($0.label).tag($0.rawValue) }
-        }
+        Toggle("Full checksum verification (recommended)", isOn: $settings.usesFullChecksums)
+        Text(
+          settings.usesFullChecksums
+            ? "Each copy is read back from the drive and compared with what came off the card."
+            : "Faster, but only file sizes are compared. A damaged copy of the right size will not be noticed."
+        )
+        .font(.caption)
+        .foregroundStyle(settings.usesFullChecksums ? Color.secondary : Color.orange)
         Picker("Thumbnail Quality", selection: $settings.thumbnailQualityRaw) {
           ForEach(ThumbnailQuality.allCases) {
             Text($0.rawValue.capitalized).tag($0.rawValue)

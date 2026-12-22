@@ -7,6 +7,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Full checksum verification (SHA256) is now the default for ingest, backups and
+  edit-folder exports, with a checkbox in New Ingest and Settings to turn it off.
+  A mode you chose earlier is kept.
+- Files are hashed while they are copied, so the card is read only once. The
+  finished copy is read back from the drive rather than from memory where macOS
+  allows it, and backups are compared with the card's checksum.
+- Verification shows progress and can be canceled.
+
 ### Added
 - Library and inspector show per-destination status: clip cards with backups
   show "n/m copies verified", the inspector lists each destination with its

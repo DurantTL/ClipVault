@@ -1,6 +1,28 @@
 import CryptoKit
 import Foundation
 
+/// What a copy read from its source. `sourceChecksum` is computed from the same
+/// bytes that were written, so the source is read only once.
+struct StreamingCopyResult: Equatable, Sendable {
+  var bytes: Int64
+  var sourceSize: Int64
+  var sourceChecksum: String?
+}
+
+/// Best-effort control over where file data is read from and written to. A
+/// checksum read back from memory would say nothing about the drive.
+enum DriveIO {
+  static func bypassCache(_ handle: FileHandle) {
+    _ = fcntl(handle.fileDescriptor, F_NOCACHE, 1)
+  }
+
+  /// Asks the drive to store everything written so far. Some filesystems, such
+  /// as network shares, do not support this and get an ordinary flush instead.
+  static func flush(_ handle: FileHandle) throws {
+    if fcntl(handle.fileDescriptor, F_FULLFSYNC) == -1 { try handle.synchronize() }
+  }
+}
+
 final class StreamingCopyService {
   var isCancelled: () -> Bool = { false }
   var isPaused: () -> Bool = { false }
@@ -28,6 +50,19 @@ final class StreamingCopyService {
     from source: URL, to destination: URL, alreadyCopiedBytes: Int64, totalBytes: Int64,
     progress: @escaping @MainActor (Int64) -> Void
   ) async throws -> Int64 {
+    try await copyFile(
+      from: source, to: destination, computeChecksum: false,
+      alreadyCopiedBytes: alreadyCopiedBytes, totalBytes: totalBytes, progress: progress
+    ).bytes
+  }
+
+  /// Copies a file. With `computeChecksum`, also hashes the source as it is
+  /// read and flushes the copy to the drive so it can be read back and checked.
+  func copyFile(
+    from source: URL, to destination: URL, computeChecksum: Bool,
+    alreadyCopiedBytes: Int64, totalBytes: Int64,
+    progress: @escaping @MainActor (Int64) -> Void
+  ) async throws -> StreamingCopyResult {
     try await Task.detached(priority: .userInitiated) { [chunkSize, isCancelled, isPaused] in
       let partialDestination = Self.partialURL(for: destination)
       let manifestURL = Self.partialManifestURL(for: destination)
@@ -81,6 +116,23 @@ final class StreamingCopyService {
       defer { try? input.close() }
       let output = try FileHandle(forWritingTo: partialDestination)
       defer { try? output.close() }
+      var hasher = SHA256()
+      if computeChecksum {
+        DriveIO.bypassCache(output)
+        // Resuming: the part copied earlier still has to be in the checksum, and
+        // it must come from the source, not from the partial copy.
+        var remaining = copied
+        while remaining > 0 {
+          if isCancelled() || Task.isCancelled { throw CancellationError() }
+          let count = try autoreleasepool {
+            let data = try input.read(upToCount: Int(min(Int64(chunkSize), remaining))) ?? Data()
+            hasher.update(data: data)
+            return data.count
+          }
+          if count == 0 { break }
+          remaining -= Int64(count)
+        }
+      }
       try input.seek(toOffset: UInt64(copied))
       try output.seekToEnd()
 
@@ -93,21 +145,28 @@ final class StreamingCopyService {
             if isCancelled() || Task.isCancelled { throw CancellationError() }
           } while isPaused()
         }
-        let data = try input.read(upToCount: chunkSize) ?? Data()
-        if data.isEmpty { break }
-        try output.write(contentsOf: data)
-        copied += Int64(data.count)
+        let count = try autoreleasepool {
+          let data = try input.read(upToCount: chunkSize) ?? Data()
+          if data.isEmpty { return 0 }
+          if computeChecksum { hasher.update(data: data) }
+          try output.write(contentsOf: data)
+          return data.count
+        }
+        if count == 0 { break }
+        copied += Int64(count)
         let absolute = alreadyCopiedBytes + copied
         await MainActor.run { progress(min(absolute, totalBytes)) }
       }
-      try output.synchronize()
+      if computeChecksum { try DriveIO.flush(output) } else { try output.synchronize() }
       if fm.fileExists(atPath: destination.path) {
         throw CocoaError(.fileWriteFileExists)
       }
       try fm.moveItem(at: partialDestination, to: destination)
       try? fm.removeItem(at: manifestURL)
       PerformanceLogger.shared.transfer(kind: "copy", bytes: copied, duration: Date().timeIntervalSince(start))
-      return copied
+      let checksum = computeChecksum
+        ? hasher.finalize().map { String(format: "%02x", $0) }.joined() : nil
+      return StreamingCopyResult(bytes: copied, sourceSize: sourceSize, sourceChecksum: checksum)
     }.value
   }
 

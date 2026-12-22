@@ -68,6 +68,8 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] The Mac does not idle-sleep during a long copy
 - [ ] A backup folder on the source card disables Start Ingest
 - [ ] With two library windows open, number keys rate only in the active one, including while its preview is open
+- [ ] Full checksum verification is on by default; turning it off in New Ingest also turns it off in Settings
+- [ ] Verifying shows progress; canceling during it leaves a project that Resume completes
 - [ ] Stop during Resume leaves a resumable project
 - [ ] Home returns to all projects; opening another project shows the right clips
 
@@ -121,7 +123,7 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] Clip Report / Keep List / Reject List CSVs export
 - [ ] Verification and Analysis report CSVs export
 - [ ] Verification Report CSV shows a `verification method` column (`size check` / `SHA256`) and per-backup status
-- [ ] Clip cards read `Verified · size check` in Fast mode and `Verified · SHA256` in Strong mode
+- [ ] Clip cards read `Verified · size check` with full checksums off and `Verified · SHA256` with them on
 - [ ] MHL export (once wired to the UI, #67) writes no entry for a backup that was only size checked
 - [ ] Source files are untouched after export
 
@@ -133,7 +135,7 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 
 ## Verification throughput (fill in on real media)
 
-Not yet measured. On a Mac with representative 4K60 10-bit media, ingest the same card in **Fast size check** and **Strong SHA256** and record copy+verify throughput here (chip, source/destination media, file sizes, MB/s for each mode). Do not estimate.
+Not yet measured. On a Mac with representative 4K60 10-bit media, ingest the same card in **Full checksum verification** off and on and record copy+verify throughput here (chip, source/destination media, file sizes, MB/s for each mode). Do not estimate.
 
 | Date | Mac | Source → destination | Fast (MB/s) | Strong SHA256 (MB/s) |
 |---|---|---|---|---|

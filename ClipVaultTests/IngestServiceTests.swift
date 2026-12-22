@@ -402,4 +402,54 @@ final class IngestServiceTests: XCTestCase {
     XCTAssertEqual(retried.clips[0].destinationRecord(for: .backup1)?.verificationState, .failed)
     XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: backupRoot.path).isEmpty)
   }
+
+  func testFullChecksumIngestRecordsTheSameChecksumForPrimaryAndBackup() async throws {
+    let settings = makeSettings()
+    let previous = (
+      settings.backupTransferMode, settings.backupDestination1Path,
+      settings.backupDestination1BookmarkBase64
+    )
+    defer {
+      settings.backupTransferMode = previous.0
+      settings.backupDestination1Path = previous.1
+      settings.backupDestination1BookmarkBase64 = previous.2
+    }
+    let backupRoot = directory.appendingPathComponent("Backup", isDirectory: true)
+    try FileManager.default.createDirectory(at: backupRoot, withIntermediateDirectories: true)
+    settings.usesFullChecksums = true
+    settings.backupTransferMode = "Primary + Backup 1"
+    settings.backupDestination1Path = backupRoot.path
+    settings.backupDestination1BookmarkBase64 = ""
+
+    let (project, _) = try await ingest([try addSourceVideo("C0001.MP4")], settings: settings)
+
+    let clip = project.clips[0]
+    let checksum = try XCTUnwrap(clip.checksum)
+    XCTAssertEqual(clip.destinationRecord(for: .primary)?.verificationMethod, .sha256)
+    XCTAssertEqual(clip.destinationRecord(for: .backup1)?.verificationMethod, .sha256)
+    XCTAssertEqual(clip.destinationRecord(for: .backup1)?.checksum, checksum)
+  }
+
+  func testCancelDuringVerificationCanBeResumed() async throws {
+    let settings = makeSettings()
+    settings.usesFullChecksums = true
+    let service = IngestService()
+    let video = try addSourceVideo("C0001.MP4")
+    let canceled = try await service.ingest(
+      name: "Cancel Verify", shootName: "", source: sourceRoot, destination: destinationRoot,
+      videos: [video], bookmarks: (nil, nil), settings: settings,
+      cameraCardMetadata: IngestCameraCardMetadata(),
+      progress: { update in
+        if update.message == "Verifying" { service.cancel() }
+      })
+    XCTAssertEqual(canceled.ingestStatus, .canceled)
+    XCTAssertNotEqual(canceled.clips[0].verificationStatus, .verified)
+    XCTAssertEqual(canceled.clips[0].copyStatus, .copied)
+
+    let resumed = try await service.resume(
+      project: canceled, sourceRoot: sourceRoot, settings: settings, progress: { _ in })
+
+    XCTAssertEqual(resumed.ingestStatus, .complete)
+    XCTAssertEqual(resumed.clips[0].currentFilename, "C0001.MP4", "The finished copy is reused")
+  }
 }

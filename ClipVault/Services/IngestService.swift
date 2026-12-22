@@ -31,9 +31,16 @@ final class IngestService {
   /// Verifies a copy this service just wrote. A copy that does not match is
   /// renamed to `<name>.unverified`, so it is never mistaken for good media and
   /// the next attempt can copy the clip again.
-  func verifyCopy(source: URL, destination: URL, mode: VerificationMode) async throws -> VerificationOutcome {
+  func verifyCopy(
+    _ copy: StreamingCopyResult,
+    at destination: URL,
+    expectedChecksum: String? = nil,
+    progress: @escaping @MainActor (Int64) -> Void
+  ) async throws -> VerificationOutcome {
     do {
-      return try await verifier.verify(source: source, destination: destination, mode: mode)
+      return try await verifier.verify(
+        destination: destination, against: copy, expectedChecksum: expectedChecksum,
+        isCancelled: { [weak self] in self?.isCancelledNow ?? false }, progress: progress)
     } catch let error where VerificationService.isMismatch(error) {
       throw CopyMismatchError(keptAs: ClipExportService.setAsideUnverified(destination).lastPathComponent)
     }
