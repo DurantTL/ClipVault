@@ -79,6 +79,11 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] A plain Sony card shows only camera data files and proxies, without a warning
 - [ ] An AVCHD card lists its video folder as not scanned if no clips are found
 - [ ] After ingest, the library shows the reminder; Dismiss hides it after reopening too
+- [ ] With "Also copy photos, audio and other files" on, they arrive in `Other Files` in their card layout and open correctly
+- [ ] Cancel while other files are copying, then Resume; all of them finish
+- [ ] A backup folder gets the other files too, and Retry Backups fills in missing ones
+- [ ] A card with only photos or audio can be ingested with the option on
+- [ ] The free-space check includes the other files
 - [ ] The card is unchanged afterwards
 
 ## Library

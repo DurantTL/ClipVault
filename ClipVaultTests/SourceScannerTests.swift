@@ -253,4 +253,18 @@ final class SourceScannerTests: XCTestCase {
     XCTAssertEqual(reopened.name, "Test")
     XCTAssertNil(reopened.leftovers)
   }
+
+  func testCopyingOtherFilesLeavesOnlyProxiesBehind() throws {
+    try addFile("PRIVATE/M4ROOT/CLIP/C0001.MP4")
+    try addFile("PRIVATE/M4ROOT/CLIP/C0001M01.XML")
+    try addFile("PRIVATE/M4ROOT/SUB/C0001S03.MP4")
+    try addFile("DCIM/100MSDCF/DSC0001.ARW")
+    let videos = try scanner.scan(source: card, includeProxyFiles: false)
+    let result = scanner.leftovers(source: card, excluding: videos)
+
+    XCTAssertEqual(
+      Set(result.filesToCopy.map(\.relativePath)),
+      ["PRIVATE/M4ROOT/CLIP/C0001M01.XML", "DCIM/100MSDCF/DSC0001.ARW"])
+    XCTAssertEqual(result.withoutCopiedFiles.files.map(\.category), [.proxy])
+  }
 }

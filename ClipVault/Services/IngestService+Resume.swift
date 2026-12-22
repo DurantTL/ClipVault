@@ -179,6 +179,12 @@ extension IngestService {
           if resumed.ingestStatus == .canceled { break }
         }
 
+        if resumed.ingestStatus != .canceled, !self.isCancelledNow {
+          try await self.copyExtraFiles(
+            project: &resumed, sourceRoot: sourceRoot, projectFolder: projectFolder, settings: settings,
+            checkpoint: checkpoint, progress: progress)
+        }
+
         // Primary copies are settled; now copy only the backups that are still
         // missing or failed (verified destinations are left alone).
         if resumed.ingestStatus != .canceled, !self.isCancelledNow {
@@ -195,6 +201,7 @@ extension IngestService {
           resumed.canResumeIngest = true
         } else {
           resumed.ingestStatus = resumed.pendingClipCount == 0 && resumed.failedClipCount == 0
+            && resumed.unverifiedExtraFiles.isEmpty
             ? .complete
             : .incomplete
           resumed.ingestIncomplete = resumed.ingestStatus != .complete

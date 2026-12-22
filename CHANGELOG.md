@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Option to also copy photos, audio, camera data and other files into an
+  `Other Files` folder, verified, backed up and resumed like clips. Off by default.
+  A source with no supported video, such as an audio recorder card, can now be
+  ingested this way.
 - New Ingest lists every visible file on the source that will not be copied, such
   as photos, audio, RED and Blackmagic RAW, and videos in folders that are not
   scanned. The library repeats the totals, including clips left unselected, until

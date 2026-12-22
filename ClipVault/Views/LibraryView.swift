@@ -298,7 +298,7 @@ struct LibraryView: View {
   private var backupBanner: some View {
     HStack(spacing: 12) {
       Label(
-        "\(viewModel.backupsNeedingRetry) clip\(viewModel.backupsNeedingRetry == 1 ? "" : "s") missing a verified backup copy.",
+        "\(viewModel.backupsNeedingRetry) file\(viewModel.backupsNeedingRetry == 1 ? "" : "s") missing a verified backup copy.",
         systemImage: "exclamationmark.triangle.fill"
       )
       .foregroundStyle(.orange)
@@ -327,10 +327,20 @@ struct LibraryView: View {
     Button("Stop") { viewModel.stopCopying() }
   }
 
+  private var partialMessage: String {
+    let project = viewModel.project
+    var text = "Partial ingest — \(project.copiedClipCount) of \(project.totalSelectedClips) clips copied"
+    if !project.extraFiles.isEmpty {
+      let copied = project.extraFiles.count - project.unverifiedExtraFiles.count
+      text += ", \(copied) of \(project.extraFiles.count) other files copied"
+    }
+    return text + "."
+  }
+
   private var partialBanner: some View {
     HStack(spacing: 12) {
       Label(
-        "Partial ingest — \(viewModel.project.copiedClipCount) of \(viewModel.project.totalSelectedClips) clips copied.",
+        partialMessage,
         systemImage: "exclamationmark.triangle.fill"
       )
       .foregroundStyle(.orange)

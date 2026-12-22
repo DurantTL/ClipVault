@@ -40,6 +40,9 @@ struct ClipVaultProject: Identifiable, Codable {
   /// What the ingest did not copy from its source. Nil for projects made before
   /// this was recorded, which must not be read as "nothing was left behind".
   var leftovers: LeftoverSummary?
+  /// Photos, audio and other files copied along with the clips. They are kept
+  /// apart from `clips` because they are not culled or previewed.
+  var extraFiles: [ExtraFile] = []
 
   init(
     id: UUID = UUID(),
@@ -94,7 +97,7 @@ struct ClipVaultProject: Identifiable, Codable {
     case totalSelectedClips, copiedClipCount, verifiedClipCount, failedClipCount, pendingClipCount
     case lastIngestDate, canResumeIngest, sourceSessions, selectedSessionIDs, customFolders, clips
     case projectTitle, productionName, clientOrOrganization, eventName, eventDate, location
-    case cameraOperator, cameraModel, notes, defaultTags, ingestCameraCardMetadata, leftovers
+    case cameraOperator, cameraModel, notes, defaultTags, ingestCameraCardMetadata, leftovers, extraFiles
     case isComplete, complete, isInProgress, wasCanceled
   }
 
@@ -161,6 +164,7 @@ struct ClipVaultProject: Identifiable, Codable {
     ingestCameraCardMetadata = try c.decodeIfPresent(IngestCameraCardMetadata.self, forKey: .ingestCameraCardMetadata)
     // Informational only, so an unreadable value never blocks opening a project.
     leftovers = (try? c.decodeIfPresent(LeftoverSummary.self, forKey: .leftovers)) ?? nil
+    extraFiles = try c.decodeIfPresent([ExtraFile].self, forKey: .extraFiles) ?? []
   }
 
   func encode(to encoder: Encoder) throws {
@@ -200,6 +204,7 @@ struct ClipVaultProject: Identifiable, Codable {
     try container.encode(defaultTags, forKey: .defaultTags)
     try container.encodeIfPresent(ingestCameraCardMetadata, forKey: .ingestCameraCardMetadata)
     try container.encodeIfPresent(leftovers, forKey: .leftovers)
+    if !extraFiles.isEmpty { try container.encode(extraFiles, forKey: .extraFiles) }
   }
 
   private static func inferIngestStatus(
@@ -239,11 +244,72 @@ extension ClipVaultProject {
     failedClipCount = snapshot.failedClipCount
     pendingClipCount = snapshot.pendingClipCount
     lastIngestDate = snapshot.lastIngestDate
+    extraFiles = snapshot.extraFiles
     let before = Dictionary(base.clips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     let after = Dictionary(snapshot.clips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     for index in clips.indices {
       guard let updated = after[clips[index].id], updated != before[updated.id] else { continue }
       clips[index].adoptIngestState(from: updated)
     }
+  }
+}
+
+/// A file that is not a clip, copied and verified the same way.
+struct ExtraFile: Codable, Equatable, Identifiable {
+  /// Folder inside the project that holds these files, in their card layout.
+  static let folderName = "Other Files"
+
+  var id = UUID()
+  var sourceRelativePath: String
+  /// Path inside the project folder.
+  var relativePath: String
+  var size: Int64
+  var records: [DestinationCopyRecord] = []
+
+  init(sourceRelativePath: String, size: Int64) {
+    self.sourceRelativePath = sourceRelativePath
+    self.relativePath = Self.folderName + "/" + sourceRelativePath
+    self.size = size
+  }
+
+  var isVerified: Bool { record(for: .primary)?.isVerified == true }
+
+  func record(for role: DestinationRole) -> DestinationCopyRecord? {
+    records.first { $0.role == role }
+  }
+
+  mutating func setRecord(_ record: DestinationCopyRecord) {
+    if let index = records.firstIndex(where: { $0.role == record.role }) {
+      records[index] = record
+    } else {
+      records.append(record)
+    }
+  }
+
+  /// Clip-shaped view of this file, only for the verification report.
+  func reportRow(projectFolder: String) -> Clip {
+    let name = (relativePath as NSString).lastPathComponent
+    var row = Clip(
+      originalSourcePath: sourceRelativePath,
+      originalFilename: (sourceRelativePath as NSString).lastPathComponent,
+      currentPath: (projectFolder as NSString).appendingPathComponent(relativePath),
+      currentFilename: name, relativePath: relativePath, fileSize: size)
+    let primary = record(for: .primary)
+    row.copyStatus = primary?.copyState ?? .pending
+    row.verificationStatus = primary?.verificationState ?? .pending
+    row.checksum = primary?.checksum
+    row.errorMessage = records.compactMap(\.errorMessage).first
+    row.destinationRecords = records
+    return row
+  }
+}
+
+extension ClipVaultProject {
+  var unverifiedExtraFiles: [ExtraFile] { extraFiles.filter { !$0.isVerified } }
+
+  func extraFilesMissingBackups(configured: Set<DestinationRole>) -> Int {
+    extraFiles.filter { file in
+      file.isVerified && configured.contains { file.record(for: $0)?.isVerified != true }
+    }.count
   }
 }

@@ -303,6 +303,12 @@ extension IngestService {
       try await self.retryIncompleteBackups(
         project: &updated, projectFolder: projectFolder, settings: settings,
         checkpoint: checkpoint, progress: progress)
+      // Only used to refuse a backup folder on the source card.
+      let sourceRoot = updated.clips.first?.sourceRootURL
+        ?? updated.sourceBookmarkData.flatMap { try? self.security.resolve($0, mountIfNeeded: false) }
+      try await self.copyExtraFiles(
+        project: &updated, sourceRoot: sourceRoot, projectFolder: projectFolder, settings: settings,
+        backupsOnly: true, checkpoint: checkpoint, progress: progress)
       try await self.persist(updated, checkpoint)
       return updated
     }
@@ -344,5 +350,162 @@ extension Array where Element == BackupCopyResult {
   var combinedWarning: String? {
     let warnings = compactMap(\.warning)
     return warnings.isEmpty ? nil : warnings.joined(separator: " ")
+  }
+}
+
+// MARK: - Photos, audio and other files
+
+extension IngestService {
+  /// Position of the other files within a larger ingest, for progress only.
+  struct ProgressOffset {
+    var files: Int
+    var bytes: Int64
+    var totalFiles: Int
+    var totalBytes: Int64
+  }
+
+  /// Copies and verifies the project's other files, then any missing backups of
+  /// them. Finished files are skipped, so this also serves resume. With
+  /// `backupsOnly` the source is never read. Returns early if the user cancels.
+  func copyExtraFiles(
+    project: inout ClipVaultProject,
+    sourceRoot: URL?,
+    projectFolder: URL,
+    settings: AppSettings,
+    backupsOnly: Bool = false,
+    offset: ProgressOffset? = nil,
+    checkpoint: Checkpoint? = nil,
+    progress: @escaping @MainActor (IngestProgress) -> Void
+  ) async throws {
+    let configured = Self.configuredBackupRoles(for: settings)
+    let work = project.extraFiles.indices.filter { index in
+      let file = project.extraFiles[index]
+      return file.isVerified
+        ? configured.contains { file.record(for: $0)?.isVerified != true }
+        : !backupsOnly
+    }
+    guard !work.isEmpty else { return }
+    let start = offset ?? ProgressOffset(
+      files: 0, bytes: 0, totalFiles: work.count,
+      totalBytes: work.reduce(Int64(0)) { $0 + project.extraFiles[$1].size })
+    var reserved = Set(
+      (project.clips.map { URL(fileURLWithPath: $0.currentPath) }
+        + project.extraFiles.map { projectFolder.appendingPathComponent($0.relativePath) })
+        .map(\.standardizedFileURL.path))
+    var done = start.bytes
+    // A card can hold thousands of photos, so the project is not rewritten for
+    // every one. Resume verifies any finished file that was not recorded yet.
+    var lastSave = Date()
+
+    for (position, index) in work.enumerated() {
+      if isCancelledNow { break }
+      var file = project.extraFiles[index]
+      let fileStart = done
+      let name = (file.relativePath as NSString).lastPathComponent
+      let size = file.size
+      let report: @MainActor (String, Int64) -> Void = { message, bytes in
+        progress(IngestProgress(
+          currentFilename: name,
+          currentIndex: start.files + position + 1, totalCount: start.totalFiles,
+          copiedBytes: fileStart + min(bytes, size), totalBytes: start.totalBytes,
+          message: message, fileCopiedBytes: bytes, fileTotalBytes: size))
+      }
+
+      if !file.isVerified {
+        await copyExtraPrimary(
+          &file, sourceRoot: sourceRoot, projectFolder: projectFolder, settings: settings,
+          reserved: &reserved, report: report)
+      }
+      if file.isVerified, !isCancelledNow {
+        let missing = configured.filter { file.record(for: $0)?.isVerified != true }
+        if !missing.isEmpty,
+          let results = try? await copyBackupsIfNeeded(
+            primaryFile: projectFolder.appendingPathComponent(file.relativePath),
+            projectFolder: projectFolder,
+            relativePath: file.relativePath,
+            source: sourceRoot,
+            originalChecksum: file.record(for: .primary)?.checksum,
+            settings: settings,
+            roles: missing,
+            progress: { report($0.message, $0.fileCopiedBytes) }
+          ) {
+          for result in results { file.setRecord(result.record()) }
+        }
+      }
+      project.extraFiles[index] = file
+      done += size
+      if Date().timeIntervalSince(lastSave) > 2 {
+        try await persist(project, checkpoint)
+        lastSave = Date()
+      }
+    }
+    try await persist(project, checkpoint)
+  }
+
+  private func copyExtraPrimary(
+    _ file: inout ExtraFile,
+    sourceRoot: URL?,
+    projectFolder: URL,
+    settings: AppSettings,
+    reserved: inout Set<String>,
+    report: @escaping @MainActor (String, Int64) -> Void
+  ) async {
+    let previousState = file.record(for: .primary)?.copyState ?? .pending
+    var destination = projectFolder.appendingPathComponent(file.relativePath)
+    var record = DestinationCopyRecord(role: .primary)
+    record.destinationPath = projectFolder.path
+    record.byteSize = file.size
+    do {
+      guard let source = sourceRoot?.appendingPathComponent(file.sourceRelativePath),
+        FileManager.default.fileExists(atPath: source.path)
+      else { throw CocoaError(.fileReadNoSuchFile) }
+      try SafeFilename.assertContained(destination, in: projectFolder)
+      try FileManager.default.createDirectory(
+        at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+      var outcome: VerificationOutcome?
+      if FileManager.default.fileExists(atPath: destination.path) {
+        do {
+          outcome = try await verifier.verify(source: source, destination: destination, mode: .strong)
+        } catch let error where VerificationService.isMismatch(error) {
+          if previousState == .pending {
+            // Not known to be ours: leave it alone and use a free name.
+            destination = SafeFilename.uniqueURL(for: destination, reserving: &reserved)
+            let folder = (file.relativePath as NSString).deletingLastPathComponent as NSString
+            file.relativePath = folder.appendingPathComponent(destination.lastPathComponent)
+          } else {
+            let keptAs = ClipExportService.setAsideUnverified(destination).lastPathComponent
+            if FileManager.default.fileExists(atPath: destination.path) {
+              throw CopyMismatchError(keptAs: keptAs)
+            }
+          }
+        }
+      }
+      let verified: VerificationOutcome
+      if let outcome {
+        verified = outcome
+      } else {
+        let copy = try await copyService.copyFile(
+          from: source, to: destination,
+          computeChecksum: StreamingCopyService.hasPartial(for: destination)
+            || settings.verificationMode == .strong,
+          alreadyCopiedBytes: 0, totalBytes: file.size
+        ) { report("Copying other files", $0) }
+        record.copyState = .copied
+        verified = try await verifyCopy(copy, at: destination) { report("Verifying other files", $0) }
+      }
+      record.copyState = .copied
+      record.verificationState = .verified
+      record.verificationMethod = VerificationMethod(verified.mode)
+      record.checksum = verified.checksum
+    } catch is CancellationError {
+      record.verificationState = .pending
+    } catch {
+      record.copyState = .failed
+      record.verificationState = .failed
+      record.errorMessage = StorageRecovery.message(for: error, operation: .ingest)
+    }
+    record.updatedAt = Date()
+    file.setRecord(record)
   }
 }

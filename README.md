@@ -83,6 +83,8 @@ This writes `ClipVault/Assets.xcassets/AppIcon.appiconset/icon_16x16_1x.png` thr
    - **Generic:** recursive video scan.
 3. Review detected **sessions**. Clips are grouped by recording date with a 90-minute gap split, so a day with several shoots can be selected in chunks. Session cards show the time range, clip count, total size, and card type, and expand to individual files with checkboxes.
    Below the check for existing media, a card lists **files that will not be copied**: photos, audio, video formats SlateBox does not support (such as RED `.R3D` and Blackmagic `.BRAW`), videos in folders it does not scan, and anything else. Proxies and camera data files are listed too, but do not raise a warning on their own. The totals, including clips you left unselected, are saved with the project and shown in the library until dismissed.
+
+   Turn on **Also copy photos, audio and other files** to copy them too. Everything on the source except proxies and hidden files goes into an `Other Files` folder in the project, in its original folder layout, and is verified, backed up and resumed like clips. These files are not shown in the library or culled; the Verification Report CSV lists them. The option is off by default and applies to the whole source, whichever clips are selected.
 4. Select what to copy using the session and clip checkboxes, or Select All, Clear Selection, Select Today, Select New Only, or Select by Date.
 5. Choose a destination, optional Backup 1 and Backup 2 destinations, a project name, and an optional shoot subfolder.
 6. Set folder structure (**Flat** or **Preserve Source Structure**), proxy inclusion, verification mode, and thumbnail quality.

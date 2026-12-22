@@ -116,6 +116,16 @@ struct SettingsView: View {
         rowDivider
 
         settingRow(
+          "Copy other files",
+          description: "Also copy photos, audio, camera data and other files into an “\(ExtraFile.folderName)” folder in the project. Proxies are not included."
+        ) {
+          Toggle("", isOn: $settings.copyOtherFiles)
+            .labelsHidden()
+        }
+
+        rowDivider
+
+        settingRow(
           "Preserve source folders",
           description: "Keep the camera card's folder structure inside the project destination."
         ) {

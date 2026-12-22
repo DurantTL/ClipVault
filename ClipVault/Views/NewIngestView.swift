@@ -300,6 +300,10 @@ struct NewIngestView: View {
         InfoRow("Sessions", "\(vm.selectedSessions.count) of \(vm.sessions.count)")
         InfoRow("Total Selected Videos", "\(vm.selectedClipCount)")
         InfoRow("Total Selected Size", FileSizeFormatterUtil.string(vm.selectedTotalSize))
+        if !vm.otherFilesToCopy.isEmpty {
+          InfoRow("Other Files", "\(vm.otherFilesToCopy.count)")
+          InfoRow("Total Copy Size", FileSizeFormatterUtil.string(vm.totalCopySize))
+        }
         if vm.destinationURL != nil {
           InfoRow(
             "Destination Free Space",
@@ -358,7 +362,7 @@ struct NewIngestView: View {
             || vm.isCheckingLeftovers
             || vm.backupBlockingIssue != nil
             || preflight.isRunning
-            || vm.selectedVideos.isEmpty
+            || !vm.hasAnythingToCopy
             || vm.projectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || vm.nameValidationError != nil
             || vm.destinationConflictError != nil
@@ -381,7 +385,7 @@ struct NewIngestView: View {
     [
       settings.backupTransferMode, settings.backupDestination1Path, settings.backupDestination2Path,
       vm.sourceURL?.path ?? "", vm.destinationURL?.path ?? "", vm.detectedCardType.rawValue,
-      String(vm.selectedTotalSize),
+      String(vm.totalCopySize),
     ]
   }
 

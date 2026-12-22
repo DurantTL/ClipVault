@@ -108,6 +108,9 @@ extension LibraryViewModel {
         ) { self.copyProgress = $0 }
         if project.failedClipCount > 0 {
           operationError = "Resume finished with \(project.failedClipCount) clip\(project.failedClipCount == 1 ? "" : "s") still needing attention. Reconnect missing storage, then retry the ingest."
+        } else if let failed = project.unverifiedExtraFiles.first {
+          let reason = failed.record(for: .primary)?.errorMessage ?? "Resume the ingest to continue."
+          operationError = "\(project.unverifiedExtraFiles.count) photos, audio or other files are not copied yet. \(reason)"
         }
       } catch {
         let message = StorageRecovery.message(for: error, operation: .resumeIngest)
@@ -126,11 +129,12 @@ extension LibraryViewModel {
     }
   }
 
-  /// Clips whose primary is verified but that still lack a verified copy on a
+  /// Clips and other files whose primary is verified but that still lack a verified copy on a
   /// configured backup destination.
   var backupsNeedingRetry: Int {
     let mode = UserDefaults.standard.string(forKey: "backupTransferMode") ?? "Primary only"
-    return project.clipsMissingBackups(configured: IngestService.configuredBackupRoles(mode: mode))
+    let roles = IngestService.configuredBackupRoles(mode: mode)
+    return project.clipsMissingBackups(configured: roles) + project.extraFilesMissingBackups(configured: roles)
   }
 
   func retryBackups() {
@@ -152,7 +156,7 @@ extension LibraryViewModel {
         ) { self.copyProgress = $0 }
         let remaining = backupsNeedingRetry
         if remaining > 0 {
-          operationError = "\(remaining) clip\(remaining == 1 ? "" : "s") still need a backup copy. Reconnect the backup destination, then try again."
+          operationError = "\(remaining) file\(remaining == 1 ? "" : "s") still need a backup copy. Reconnect the backup destination, then try again."
         }
       } catch {
         operationError = StorageRecovery.message(for: error, operation: .backup)

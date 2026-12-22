@@ -452,4 +452,99 @@ final class IngestServiceTests: XCTestCase {
     XCTAssertEqual(resumed.ingestStatus, .complete)
     XCTAssertEqual(resumed.clips[0].currentFilename, "C0001.MP4", "The finished copy is reused")
   }
+
+  // MARK: - Photos, audio and other files
+
+  private func addExtra(_ relativePath: String, bytes: Int = 90) throws -> ExtraFile {
+    _ = try addSourceVideo(relativePath, bytes: bytes)
+    return ExtraFile(sourceRelativePath: relativePath, size: Int64(bytes))
+  }
+
+  private func ingestExtras(
+    _ extras: [ExtraFile], videos: [SourceVideo], settings: AppSettings, service: IngestService,
+    progress: @escaping @MainActor (IngestProgress) -> Void = { _ in }
+  ) async throws -> ClipVaultProject {
+    try await service.ingest(
+      name: "Extras", shootName: "", source: sourceRoot, destination: destinationRoot,
+      videos: videos, bookmarks: (nil, nil), settings: settings,
+      cameraCardMetadata: IngestCameraCardMetadata(), extraFiles: extras, progress: progress)
+  }
+
+  func testOtherFilesAreCopiedVerifiedAndBackedUp() async throws {
+    let settings = makeSettings()
+    let previous = (
+      settings.backupTransferMode, settings.backupDestination1Path,
+      settings.backupDestination1BookmarkBase64
+    )
+    defer {
+      settings.backupTransferMode = previous.0
+      settings.backupDestination1Path = previous.1
+      settings.backupDestination1BookmarkBase64 = previous.2
+    }
+    let backupRoot = directory.appendingPathComponent("Backup", isDirectory: true)
+    settings.usesFullChecksums = true
+    settings.backupTransferMode = "Primary + Backup 1"
+    settings.backupDestination1Path = backupRoot.path
+    settings.backupDestination1BookmarkBase64 = ""
+    let extras = [try addExtra("DCIM/100/DSC1.JPG"), try addExtra("empty.txt", bytes: 0)]
+    let service = IngestService()
+
+    // The backup is missing at first, then retried without reading the source.
+    let project = try await ingestExtras(
+      extras, videos: [try addSourceVideo("C0001.MP4")], settings: settings, service: service)
+
+    XCTAssertEqual(project.ingestStatus, .complete)
+    XCTAssertEqual(project.clips.count, 1, "Other files are not clips")
+    let folder = URL(fileURLWithPath: project.projectFolderPath)
+    XCTAssertEqual(
+      try Data(contentsOf: folder.appendingPathComponent("Other Files/DCIM/100/DSC1.JPG")),
+      try Data(contentsOf: sourceRoot.appendingPathComponent("DCIM/100/DSC1.JPG")))
+    XCTAssertEqual(project.extraFiles.map { $0.record(for: .primary)?.verificationMethod }, [.sha256, .sha256])
+    XCTAssertEqual(project.extraFilesMissingBackups(configured: [.backup1]), 2)
+
+    try FileManager.default.createDirectory(at: backupRoot, withIntermediateDirectories: true)
+    let repaired = try await service.retryBackups(project: project, settings: settings, progress: { _ in })
+    XCTAssertEqual(repaired.extraFilesMissingBackups(configured: [.backup1]), 0)
+    XCTAssertTrue(FileManager.default.fileExists(
+      atPath: backupRoot.appendingPathComponent("\(folder.lastPathComponent)/Other Files/DCIM/100/DSC1.JPG").path))
+    XCTAssertEqual(try ProjectStore().load(from: folder).extraFiles.map(\.isVerified), [true, true])
+  }
+
+  func testCanceledAndFailedOtherFilesKeepTheProjectResumable() async throws {
+    let settings = makeSettings()
+    let service = IngestService()
+    let extras = [try addExtra("A.WAV"), try addExtra("B.WAV"), try addExtra("C.WAV")]
+    let canceled = try await ingestExtras(
+      extras, videos: [try addSourceVideo("C0001.MP4")], settings: settings, service: service,
+      progress: { if $0.currentFilename == "B.WAV" { service.cancel() } })
+    XCTAssertEqual(canceled.ingestStatus, .canceled)
+    XCTAssertEqual(canceled.verifiedClipCount, 1)
+    XCTAssertFalse(canceled.unverifiedExtraFiles.isEmpty)
+
+    let missing = sourceRoot.appendingPathComponent("C.WAV")
+    let aside = directory.appendingPathComponent("C.WAV")
+    try FileManager.default.moveItem(at: missing, to: aside)
+    let partial = try await service.resume(
+      project: canceled, sourceRoot: sourceRoot, settings: settings, progress: { _ in })
+    XCTAssertEqual(partial.ingestStatus, .incomplete)
+    XCTAssertEqual(partial.unverifiedExtraFiles.map(\.sourceRelativePath), ["C.WAV"])
+    XCTAssertNotNil(partial.unverifiedExtraFiles.first?.record(for: .primary)?.errorMessage)
+
+    try FileManager.default.moveItem(at: aside, to: missing)
+    let finished = try await service.resume(
+      project: partial, sourceRoot: sourceRoot, settings: settings, progress: { _ in })
+    XCTAssertEqual(finished.ingestStatus, .complete)
+    XCTAssertTrue(finished.unverifiedExtraFiles.isEmpty)
+    let names = try FileManager.default.contentsOfDirectory(
+      atPath: URL(fileURLWithPath: finished.projectFolderPath).appendingPathComponent("Other Files").path)
+    XCTAssertEqual(names.sorted(), ["A.WAV", "B.WAV", "C.WAV"], "No partial or duplicate files remain")
+  }
+
+  func testSourceWithOnlyOtherFilesCanBeIngested() async throws {
+    let project = try await ingestExtras(
+      [try addExtra("ZOOM0001.WAV")], videos: [], settings: makeSettings(), service: IngestService())
+    XCTAssertEqual(project.ingestStatus, .complete)
+    XCTAssertTrue(project.clips.isEmpty)
+    XCTAssertTrue(project.unverifiedExtraFiles.isEmpty)
+  }
 }
