@@ -140,6 +140,8 @@ struct Clip: Identifiable, Codable, Equatable, Transferable {
   var shakeScore: Double?
   var motionScore: Double?
   var highMotion: Bool = false
+  /// Picture measurements for parts of the clip, from local analysis.
+  var sections: [VideoSection] = []
 
   enum CodingKeys: String, CodingKey {
     case id, originalSourcePath, sourcePath, sourceBookmarkData, originalFilename, sourceRelativePath
@@ -157,7 +159,7 @@ struct Clip: Identifiable, Codable, Equatable, Transferable {
     case whiteBalanceKelvin, whiteBalanceTint, whiteBalanceConfidence, whiteBalanceSource
     case largestFaceCoveragePercent, bestFaceFrameTime, possibleGroupShot, lowFaceVisibility
     case facePartiallyVisible, uniqueFaceConfidence, shakeScore, motionScore, highMotion
-    case verified, destinationRecords
+    case verified, destinationRecords, sections
   }
 
   init(
@@ -297,6 +299,7 @@ struct Clip: Identifiable, Codable, Equatable, Transferable {
     shakeScore = try c.decodeIfPresent(Double.self, forKey: .shakeScore)
     motionScore = try c.decodeIfPresent(Double.self, forKey: .motionScore)
     highMotion = try c.decodeIfPresent(Bool.self, forKey: .highMotion) ?? false
+    sections = try c.decodeIfPresent([VideoSection].self, forKey: .sections) ?? []
     if let records = try c.decodeIfPresent([DestinationCopyRecord].self, forKey: .destinationRecords) {
       destinationRecords = records
     } else {
@@ -405,6 +408,7 @@ struct Clip: Identifiable, Codable, Equatable, Transferable {
     try c.encodeIfPresent(shakeScore, forKey: .shakeScore)
     try c.encodeIfPresent(motionScore, forKey: .motionScore)
     try c.encode(highMotion, forKey: .highMotion)
+    if !sections.isEmpty { try c.encode(sections, forKey: .sections) }
     try c.encode(destinationRecords, forKey: .destinationRecords)
   }
 
@@ -512,6 +516,7 @@ extension Clip {
   }
 
   mutating func adoptAnalysis(from other: Clip) {
+    sections = other.sections
     analysisStatus = other.analysisStatus
     focusScore = other.focusScore
     focusConfidence = other.focusConfidence

@@ -4,18 +4,34 @@ import SwiftUI
 struct NewIngestView: View {
   @EnvironmentObject var settings: AppSettings
   @Environment(\.dismiss) var dismiss
+  @AppStorage(ViewMode.storageKey) private var viewModeRaw = ViewMode.simple.rawValue
   @StateObject var vm = NewIngestViewModel()
   @StateObject private var preflight = PreflightMediaCheckViewModel()
   let openProject: (ClipVaultProject) -> Void
   var onClose: (() -> Void)? = nil
 
   var body: some View {
-    HStack(spacing: 0) {
-      sourceSidebar
+    VStack(spacing: 0) {
+      HStack {
+        Text("New Ingest").font(.headline)
+        Spacer()
+        ViewModePicker()
+      }
+      .padding(.horizontal, 18)
+      .padding(.vertical, 10)
       Divider()
-      sessionReview
-      Divider()
-      ingestPanel
+      if viewModeRaw != ViewMode.full.rawValue {
+        SimpleIngestView(
+          vm: vm, canStart: canStart, start: startIngest, close: cancelAndClose, warnings: { simpleWarnings })
+      } else {
+        HStack(spacing: 0) {
+          sourceSidebar
+          Divider()
+          sessionReview
+          Divider()
+          ingestPanel
+        }
+      }
     }
     .frame(minWidth: 1150, idealWidth: 1250, minHeight: 740, idealHeight: 820)
     .background(Color(nsColor: .windowBackgroundColor))
@@ -310,74 +326,91 @@ struct NewIngestView: View {
             vm.destinationFreeSpace.map { FileSizeFormatterUtil.string($0) } ?? "Could not confirm"
           )
         }
-        if let capacityMessage = vm.destinationCapacityMessage {
-          Label(
-            capacityMessage,
-            systemImage: vm.destinationCapacityStatus == .insufficient
-              ? "exclamationmark.octagon.fill"
-              : "exclamationmark.triangle.fill"
-          )
-          .font(.caption)
-          .foregroundStyle(
-            vm.destinationCapacityStatus == .insufficient ? Color.red : Color.orange
-          )
-        }
-        if let conflict = vm.destinationConflictError {
-          Label(conflict, systemImage: "exclamationmark.octagon.fill")
-            .font(.caption)
-            .foregroundStyle(Color.red)
-        }
-        if let issue = vm.backupBlockingIssue {
-          Label(issue, systemImage: "exclamationmark.octagon.fill")
-            .font(.caption)
-            .foregroundStyle(Color.red)
-        }
-        ForEach(vm.backupWarnings, id: \.self) { warning in
-          Label(warning, systemImage: "exclamationmark.triangle.fill")
-            .font(.caption)
-            .foregroundStyle(Color.orange)
-        }
-        if skippedReviewCount > 0 {
-          Label(
-            "\(skippedReviewCount) possible duplicate\(skippedReviewCount == 1 ? " is" : "s are") not selected and will not be copied. Check them before formatting the card.",
-            systemImage: "exclamationmark.triangle.fill"
-          )
-          .font(.caption)
-          .foregroundStyle(Color.orange)
-        }
+        ingestWarnings
         statusArea
         Spacer(minLength: 8)
-        Button("Start Ingest") {
-          Task {
-            if let project = await vm.start(settings: settings) {
-              openProject(project)
-              closeIngestWindow()
-            }
-          }
-        }
-        .buttonStyle(.borderedProminent)
-        .disabled(
-          vm.isIngesting
-            || vm.isScanning
-            || vm.isCheckingLeftovers
-            || vm.backupBlockingIssue != nil
-            || preflight.isRunning
-            || !vm.hasAnythingToCopy
-            || vm.projectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || vm.nameValidationError != nil
-            || vm.destinationConflictError != nil
-            || vm.destinationURL == nil
-            || !vm.hasSufficientDestinationCapacity
-        )
-        Button("Cancel") {
-          vm.cancelPreviewThumbnailWork()
-          if vm.isIngesting { vm.ingestService.cancel() }
-          closeIngestWindow()
-        }
+        Button("Start Ingest", action: startIngest)
+          .buttonStyle(.borderedProminent)
+          .disabled(!canStart)
+        Button("Cancel", action: cancelAndClose)
       }
       .padding(20)
     }
     .frame(width: 360)
+  }
+
+  private var canStart: Bool {
+    !vm.isIngesting
+      && !vm.isScanning
+      && !vm.isCheckingLeftovers
+      && vm.backupBlockingIssue == nil
+      && !preflight.isRunning
+      && vm.hasAnythingToCopy
+      && vm.nameValidationError == nil
+      && vm.destinationConflictError == nil
+      && vm.destinationURL != nil
+      && vm.hasSufficientDestinationCapacity
+  }
+
+  private func startIngest() {
+    Task {
+      if let project = await vm.start(settings: settings) {
+        openProject(project)
+        closeIngestWindow()
+      }
+    }
+  }
+
+  private func cancelAndClose() {
+    vm.cancelPreviewThumbnailWork()
+    if vm.isIngesting { vm.ingestService.cancel() }
+    closeIngestWindow()
+  }
+
+  /// Problems with space, folders and skipped clips, shown in both views.
+  @ViewBuilder private var ingestWarnings: some View {
+    if let capacityMessage = vm.destinationCapacityMessage {
+      Label(
+        capacityMessage,
+        systemImage: vm.destinationCapacityStatus == .insufficient
+          ? "exclamationmark.octagon.fill"
+          : "exclamationmark.triangle.fill"
+      )
+      .font(.caption)
+      .foregroundStyle(
+        vm.destinationCapacityStatus == .insufficient ? Color.red : Color.orange
+      )
+    }
+    if let conflict = vm.destinationConflictError {
+      Label(conflict, systemImage: "exclamationmark.octagon.fill")
+        .font(.caption)
+        .foregroundStyle(Color.red)
+    }
+    if let issue = vm.backupBlockingIssue {
+      Label(issue, systemImage: "exclamationmark.octagon.fill")
+        .font(.caption)
+        .foregroundStyle(Color.red)
+    }
+    ForEach(vm.backupWarnings, id: \.self) { warning in
+      Label(warning, systemImage: "exclamationmark.triangle.fill")
+        .font(.caption)
+        .foregroundStyle(Color.orange)
+    }
+    if skippedReviewCount > 0 {
+      Label(
+        "\(skippedReviewCount) possible duplicate\(skippedReviewCount == 1 ? " is" : "s are") not selected and will not be copied. Check them before formatting the card.",
+        systemImage: "exclamationmark.triangle.fill"
+      )
+      .font(.caption)
+      .foregroundStyle(Color.orange)
+    }
+  }
+
+  @ViewBuilder private var simpleWarnings: some View {
+    ingestWarnings
+    if let message = vm.nameValidationError ?? vm.error {
+      Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+    }
   }
 
   /// Everything the backup check depends on, as one comparable value.

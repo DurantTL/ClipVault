@@ -60,6 +60,17 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] Filling the destination mid-copy shows an out-of-space/resume message
 - [ ] Revoking source or destination access shows a grant-access/resume message
 
+## Views, ratings and assistants
+
+- [ ] Simple / Full switch works in the library and New Ingest, and is remembered after relaunch
+- [ ] Simple New Ingest: choose a card, untick a session, copy, and the library opens
+- [ ] Review: Reject / Maybe / Keep moves to the next unrated clip; space plays and pauses; number keys rate
+- [ ] Suggested Ratings: compare with 10-20 clips you know are good, shaky or soft, and note where it is wrong
+- [ ] A tripod shot and a smooth pan score as steady; handheld walking does not
+- [ ] "Best part" starts playback at the right place
+- [ ] Typing in Find and in inspector fields does not lose focus
+- [ ] AI and Assistants: the folder has no videos or paths; stills appear only when allowed; a pasted answer is applied only after Accept
+
 ## Copy protection
 
 - [ ] Rate and tag clips while Resume Ingest and Retry Backups run; every change is still there afterwards and after reopening

@@ -144,7 +144,7 @@ final class LibraryExportCoordinator {
     case .allClips, .analysis: clips = project.clips
     }
     do {
-      try csv(for: clips, kind: kind).write(to: url, atomically: true, encoding: .utf8)
+      try csv(for: clips, kind: kind, suggestions: project.suggestions()).write(to: url, atomically: true, encoding: .utf8)
     } catch {
       setError(StorageRecovery.message(for: error, operation: .export))
     }
@@ -171,8 +171,10 @@ final class LibraryExportCoordinator {
     }
   }
 
-  private func csv(for clips: [Clip], kind: ClipReportKind = .allClips) -> String {
-    let columns = csvColumns(for: kind)
+  private func csv(
+    for clips: [Clip], kind: ClipReportKind = .allClips, suggestions: [UUID: ClipSuggestion]
+  ) -> String {
+    let columns = csvColumns(for: kind, suggestions: suggestions)
     let header = columns.map(\.title).joined(separator: ",")
     let rows = clips.map { clip in
       columns.map { escapeCSV($0.value(clip)) }.joined(separator: ",")
@@ -180,7 +182,7 @@ final class LibraryExportCoordinator {
     return ([header] + rows).joined(separator: "\n")
   }
 
-  private func csvColumns(for kind: ClipReportKind) -> [CSVColumn] {
+  private func csvColumns(for kind: ClipReportKind, suggestions: [UUID: ClipSuggestion]) -> [CSVColumn] {
     func score(_ value: Double?) -> String { value.map { String(format: "%.0f", $0) } ?? "" }
     let identity: [CSVColumn] = [
       CSVColumn("filename", { $0.currentFilename }),
@@ -210,8 +212,10 @@ final class LibraryExportCoordinator {
     ]
     let analysis: [CSVColumn] = [
       CSVColumn("analysis status", { $0.analysisStatus.label }),
-      CSVColumn("quality score", { score($0.analysisQualityScore) }),
-      CSVColumn("suggested rating", { $0.suggestedRating.map(String.init) ?? "" }),
+      CSVColumn("quality score", { score(suggestions[$0.id]?.quality ?? $0.analysisQualityScore) }),
+      CSVColumn("suggested rating", { (suggestions[$0.id]?.stars ?? $0.suggestedRating).map(String.init) ?? "" }),
+      CSVColumn("suggestion reason", { suggestions[$0.id]?.reason ?? "" }),
+      CSVColumn("best part", { suggestions[$0.id]?.bestPartText ?? "" }),
       CSVColumn("focus score", { score($0.focusScore) }),
       CSVColumn("stability score", { score($0.stabilityScore) }),
       CSVColumn("brightness", { score($0.brightnessScore) }),

@@ -110,6 +110,16 @@ struct BatchMetadataEdit {
   @Published internal(set) var isResumingIngest = false
   @Published internal(set) var isRetryingBackups = false
   @Published internal(set) var copyProgress: IngestProgress?
+  @Published internal(set) var isAnalyzing = false
+  var analysisRun = 0
+  @Published var searchText = ""
+  /// Changes when the space bar should play or pause the picture in the window.
+  @Published var playToggle = 0
+  /// The library shows its own player, so clips do not open in a sheet.
+  var playsInWindow = false
+  @Published var playRequest = 0
+  /// Where the next clip to be loaded should start playing.
+  var previewStart: Double?
   /// Last state received from the running copy; see `applyIngestCheckpoint`.
   var ingestCheckpointBase: ClipVaultProject?
 
@@ -166,7 +176,8 @@ struct BatchMetadataEdit {
       from: project,
       filter: filter,
       sortOption: sortOption,
-      ascending: sortAscending
+      ascending: sortAscending,
+      search: searchText
     )
   }
 
@@ -196,6 +207,73 @@ struct BatchMetadataEdit {
   func setRating(_ value: Int) {
     updateSelected { $0.applyRating(value) }
     if AppSettings.autoAdvanceAfterRating { advanceAfterRating() }
+  }
+
+  /// Rates the selected clip and moves to the next one without a rating.
+  func decide(_ status: CullStatus) {
+    guard let id = selectedClipID, let index = project.clips.firstIndex(where: { $0.id == id }) else { return }
+    project.clips[index].applyCullStatus(status)
+    save()
+    let clips = filteredClips
+    let position = clips.firstIndex { $0.id == id } ?? -1
+    let following = Array(clips.suffix(from: position + 1)) + Array(clips.prefix(max(position, 0)))
+    if let next = following.first(where: { $0.cullStatus == .unrated }) { select(next) }
+  }
+
+  func applyRatings(_ ratings: [UUID: Int]) {
+    for index in project.clips.indices {
+      if let value = ratings[project.clips[index].id] { project.clips[index].applyRating(value) }
+    }
+    save()
+  }
+
+  func setRatingPriorities(_ priorities: RatingPriorities) {
+    project.ratingPriorities = priorities
+    save()
+  }
+
+  /// Applies suggestions the user accepted from an outside assistant.
+  func accept(_ suggestions: [AssistantSuggestion]) {
+    for suggestion in suggestions {
+      guard let index = project.clips.firstIndex(where: { $0.id == suggestion.clipID }) else { continue }
+      if let stars = suggestion.stars { project.clips[index].applyRating(stars) }
+      for tag in suggestion.tags where !project.clips[index].productionTags.contains(tag) {
+        project.clips[index].productionTags.append(tag)
+      }
+    }
+    save()
+  }
+
+  func checkPictures(ids: [UUID]) {
+    let saved = LocalAnalysisMode(rawValue: UserDefaults.standard.string(forKey: "localAnalysisMode") ?? "") ?? .off
+    analyzeClips(ids: ids, requestedMode: saved == .off ? .balanced : saved)
+  }
+
+  /// Checks a project that was just ingested, if the user leaves that on.
+  func checkPicturesAfterIngestIfNeeded() {
+    let isOn = UserDefaults.standard.object(forKey: "checkPicturesAfterIngest") as? Bool ?? true
+    guard isOn, !isAnalyzing, project.ingestStatus == .complete,
+      let finished = project.lastIngestDate, Date().timeIntervalSince(finished) < 600
+    else { return }
+    let ids = project.clips.filter { $0.analysisStatus == .notAnalyzed && $0.verificationStatus == .verified }.map(\.id)
+    if !ids.isEmpty { checkPictures(ids: ids) }
+  }
+
+  func play(_ clip: Clip, from start: Double) {
+    previewStart = start
+    let isSelected = selectedClipID == clip.id
+    if !isSelected { select(clip) }
+    if !playsInWindow {
+      previewClip = clip
+    } else if isSelected {
+      // A new selection already loads the clip; the same one has to be asked to.
+      playRequest += 1
+    }
+  }
+
+  func takePreviewStart() -> Double? {
+    defer { previewStart = nil }
+    return previewStart
   }
 
   func applySuggestedRatingsToUnrated() {
