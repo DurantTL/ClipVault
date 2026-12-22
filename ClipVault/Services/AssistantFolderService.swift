@@ -21,6 +21,7 @@ struct AssistantFolderService {
     var sharpness: Double?
     var steadiness: Double?
     var faces: Int?
+    var sound: String?
     var suggestedStars: Int?
     var suggestionReason: String?
     var bestPart: String?
@@ -84,6 +85,7 @@ struct AssistantFolderService {
           sharpness: clip.sharpnessScore.map { $0.rounded() },
           steadiness: clip.steadinessScore.map { $0.rounded() },
           faces: clip.maxFaceCount,
+          sound: clip.audioHealth?.summary,
           suggestedStars: suggestion?.stars,
           suggestionReason: suggestion?.reason,
           bestPart: suggestion?.bestPartText,

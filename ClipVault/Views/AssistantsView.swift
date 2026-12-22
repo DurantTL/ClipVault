@@ -31,12 +31,12 @@ struct AssistantsView: View {
   private var onThisMac: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("On this Mac").font(.title.bold())
-      Text("Picture checks never send your footage anywhere and work without the internet.")
+      Text("These checks never send your footage anywhere and work without the internet.")
         .foregroundStyle(.secondary)
       Toggle(isOn: $checkAfterIngest) {
         VStack(alignment: .leading) {
-          Text("Check pictures after each ingest").bold()
-          Text("Focus, shake, light and faces, for rating suggestions").foregroundStyle(.secondary)
+          Text("Check clips after each ingest").bold()
+          Text("Focus, shake, light, faces and sound, and which takes look alike").foregroundStyle(.secondary)
         }
       }
       Text("Suggestions wait for you. A rating you gave is never changed.")

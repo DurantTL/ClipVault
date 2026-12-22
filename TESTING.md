@@ -71,6 +71,16 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] Typing in Find and in inspector fields does not lose focus
 - [ ] AI and Assistants: the folder has no videos or paths; stills appear only when allowed; a pasted answer is applied only after Accept
 
+## Sound and similar takes
+
+- [ ] A clip with one microphone unplugged says which channel is silent
+- [ ] A clip recorded too loud says distorted, with a time that matches
+- [ ] A normal clip, and quiet speech that is still usable, raise no warning
+- [ ] "Clear sound" off: sound problems are shown but do not change suggested stars
+- [ ] An interview with repeated takes is grouped; different scenes are not
+- [ ] Keep one take, mark the others, Undo; earlier ratings are never changed
+- [ ] "Remove" and "These Are Not Takes" still apply after reopening the project
+
 ## Copy protection
 
 - [ ] Rate and tag clips while Resume Ingest and Retry Backups run; every change is still there afterwards and after reopening

@@ -217,6 +217,8 @@ These scores are advisory and can be wrong:
 - **Focus** compares very short-range detail with longer-range detail at or near full resolution, using the sharpest quarter of the picture. It can misread haze, motion blur, or shots with little detail.
 - **Exposure and contrast** are estimated from sampled frames. When a camera has at least four checked clips from one day, brightness is also compared with that shoot, so a dark concert is not marked down clip after clip.
 - **Stability** is measured from movement between consecutive frames in several short runs. A smooth pan counts as steady. A large moving subject can look like camera movement.
+- **Sound** is checked in short stretches spread through the clip, so a brief fault between them can be missed. Silence, very low level and distortion use fixed limits. Empty channels after the first two are normal on many cameras and are not flagged.
+- **Similar takes** compares one picture from the middle of each clip using Apple's Vision framework, and only groups clips from the same camera and card recorded within 10 minutes of each other. A camera that never moves can make different moments look like takes. Grouping never changes a rating by itself.
 - **Best part** is the longest run of good sections. Only short runs in each section are measured, so watch it before relying on it.
 - The cut-offs for these scores have only been tested on generated pictures and still need tuning on real footage.
 - **White balance** is stored as an approximate Kelvin-style value when camera metadata is unavailable, shown as "Approx." with a confidence, because true white balance is often absent from MP4/MOV metadata.
@@ -325,7 +327,6 @@ The hidden identifiers — `.clipvault-project.json`, `.clipvault-cache/`, `.cli
 
 - No menu-bar card status or safe-eject indicator ([#93](https://github.com/DurantTL/ClipVault/issues/93)) and no card lifecycle tracking ([#94](https://github.com/DurantTL/ClipVault/issues/94)).
 - No transcription or transcript search ([#100](https://github.com/DurantTL/ClipVault/issues/100)).
-- No audio analysis — current analysis covers video only ([#96](https://github.com/DurantTL/ClipVault/issues/96)).
 - No FCPXML or EDL project export; editor handoff is folder-based ([#74](https://github.com/DurantTL/ClipVault/issues/74), [#75](https://github.com/DurantTL/ClipVault/issues/75)).
 - No MHL export reachable from the UI. `MHLReportService` exists and is tested, but is not yet wired to a menu action ([#67](https://github.com/DurantTL/ClipVault/issues/67)).
 - No PDF reports ([#95](https://github.com/DurantTL/ClipVault/issues/95)); CSV and JSON only.

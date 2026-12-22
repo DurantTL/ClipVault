@@ -128,6 +128,17 @@ struct ClipInspectorView: View {
       InfoRow("White Balance", whiteBalanceLabel(clip))
       InfoRow("Faces", clip.maxFaceCount.map { "\($0) detected" } ?? "Not analyzed")
       InfoRow("Unique Face Appearances", clip.uniqueFaceAppearanceCount.map { "\($0) estimated locally" } ?? "Not analyzed")
+      InfoRow("Sound", clip.audioHealth?.summary ?? (clip.hasAudio == false ? "No sound track" : "Not analyzed"))
+      if let channels = clip.audioHealth?.channels {
+        ForEach(channels.indices, id: \.self) { index in
+          let channel = channels[index]
+          InfoRow(
+            "Channel \(index + 1)",
+            String(
+              format: "average %.0f dB, peak %.0f dB, %.0f%% silent", channel.average, channel.peak,
+              channel.silentShare * 100))
+        }
+      }
       InfoRow("Face Visibility", analysisValue(clip.faceVisibilityScore, suffix: clip.lowFaceVisibility ? " — Low Face Visibility" : ""))
       InfoRow("Sampled Frames", clip.sampledFrameCount.map(String.init) ?? "Not analyzed")
       TagCloud(tags: analysisBadges(for: clip))

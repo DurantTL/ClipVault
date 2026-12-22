@@ -222,7 +222,8 @@ final class LibraryExportCoordinator {
       CSVColumn("contrast", { score($0.contrastScore) }),
       CSVColumn("white balance estimate", { $0.whiteBalanceKelvin.map { "\($0)K" } ?? "" }),
       CSVColumn("face count", { $0.maxFaceCount.map(String.init) ?? "" }),
-      CSVColumn("face visibility", { score($0.faceVisibilityScore) })
+      CSVColumn("face visibility", { score($0.faceVisibilityScore) }),
+      CSVColumn("sound", { $0.audioHealth?.summary ?? ($0.hasAudio == false ? "No sound track" : "") })
     ]
     let paths: [CSVColumn] = [
       CSVColumn("source path", { $0.originalSourcePath }),

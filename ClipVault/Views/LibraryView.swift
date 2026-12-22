@@ -11,6 +11,7 @@ struct LibraryView: View {
   @State private var newFolder = ""
   @State private var showingSuggestions = false
   @State private var showingAssistants = false
+  @State private var showingTakes = false
   @State private var showingSettings = false
   @State private var showingPreview = false
   @State private var showingBatchMetadata = false
@@ -71,6 +72,7 @@ struct LibraryView: View {
     }
     .onChange(of: viewModeRaw) { if isSimple { showAllClips() } }
     .sheet(isPresented: $showingSuggestions) { SuggestedRatingsView(vm: viewModel) }
+    .sheet(isPresented: $showingTakes) { SimilarTakesView(vm: viewModel) }
     .sheet(isPresented: $showingAssistants) { AssistantsView(vm: viewModel) }
     .sheet(isPresented: $showingSettings) { SettingsView() }
     .sheet(isPresented: $showingBatchMetadata) { BatchMetadataView(vm: viewModel) }
@@ -120,7 +122,7 @@ struct LibraryView: View {
       LibrarySearchField(vm: viewModel).frame(maxWidth: 460)
       if viewModel.isAnalyzing {
         ProgressView().controlSize(.small)
-        Text("Checking pictures…").font(.callout).foregroundStyle(.secondary)
+        Text("Checking clips…").font(.callout).foregroundStyle(.secondary)
       }
       Spacer()
       if !isSimple {
@@ -132,6 +134,7 @@ struct LibraryView: View {
         .labelsHidden()
         .fixedSize()
       }
+      Button("Similar Takes", systemImage: "rectangle.stack") { showingTakes = true }
       Button("Suggested Ratings", systemImage: "star.leadinghalf.filled") { showingSuggestions = true }
     }
     .padding(.horizontal, 16)
