@@ -139,7 +139,9 @@ final class LibraryExportCoordinator {
     switch kind {
     case .keeps: clips = project.clips.filter { $0.cullStatus == .keep }
     case .rejects: clips = project.clips.filter { $0.cullStatus == .reject }
-    case .allClips, .verification, .analysis: clips = project.clips
+    case .verification:
+      clips = project.clips + project.extraFiles.map { $0.reportRow(projectFolder: project.projectFolderPath) }
+    case .allClips, .analysis: clips = project.clips
     }
     do {
       try csv(for: clips, kind: kind).write(to: url, atomically: true, encoding: .utf8)

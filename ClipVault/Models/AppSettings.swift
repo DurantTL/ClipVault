@@ -332,6 +332,9 @@ final class AppSettings: ObservableObject {
   // Not yet implemented — no UI exposed until a feature consumes it.
   @AppStorage("showTechnicalDetails") var showTechnicalDetails = false
   @AppStorage("includeProxyFiles") var includeProxyFiles = false
+  /// Also copy photos, audio and everything else on the source except proxies.
+  @AppStorage("copyOtherFiles") var copyOtherFiles = false
+  static var copiesOtherFiles: Bool { UserDefaults.standard.bool(forKey: "copyOtherFiles") }
   @AppStorage("autoAdvanceAfterRating") var autoAdvanceAfterRating = false
   @AppStorage("skipAlreadyRatedClips") var skipAlreadyRatedClips = false
   @AppStorage("loopAtEnd") var loopAtEnd = false

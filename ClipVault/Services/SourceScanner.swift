@@ -126,12 +126,29 @@ struct LeftoverFile: Identifiable, Equatable, Sendable {
   let relativePath: String
   let size: Int64
   let category: LeftoverCategory
+  /// True for a folder that macOS presents as one item; `contents` has its files.
+  var isPackage = false
+  var contents: [LeftoverFile] = []
+
+  /// The individual files to copy for this entry. Proxies have their own
+  /// setting, so they are left out here.
+  var filesToCopy: [LeftoverFile] {
+    if category == .proxy { return [] }
+    return isPackage ? contents : [self]
+  }
 }
 
 struct LeftoverScan: Equatable, Sendable {
   var files: [LeftoverFile] = []
   /// False when part of the source could not be read, so the list may be short.
   var isComplete = true
+
+  var filesToCopy: [LeftoverFile] { files.flatMap(\.filesToCopy) }
+
+  /// What is still left behind when the other files are copied too.
+  var withoutCopiedFiles: LeftoverScan {
+    LeftoverScan(files: files.filter(\.filesToCopy.isEmpty), isComplete: isComplete)
+  }
 }
 
 /// Totals kept in the project, so the warning is still there when someone picks
@@ -230,9 +247,15 @@ extension SourceScanner {
         if values.isPackage == true, values.isRegularFile != true {
           // macOS shows some camera folders (AVCHD) as a single item, and the
           // video scan does not look inside them.
+          let package = packageContents(url, relativePath: relative)
+          if !package.isComplete { unreadable = true }
+          let holdsVideo = package.files.contains {
+            $0.category == .videoOutsideScan || $0.category == .unsupportedVideo
+          }
           result.files.append(LeftoverFile(
-            url: url, relativePath: relative, size: packageSize(url),
-            category: Self.packageHoldsVideo(url) ? .videoOutsideScan : .other))
+            url: url, relativePath: relative, size: package.files.reduce(0) { $0 + $1.size },
+            category: holdsVideo ? .videoOutsideScan : .other,
+            isPackage: true, contents: package.files))
           continue
         }
         guard values.isRegularFile == true, !included.contains(path) else { continue }
@@ -259,22 +282,30 @@ extension SourceScanner {
     return .other
   }
 
-  private static func packageHoldsVideo(_ url: URL) -> Bool {
-    guard let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil) else { return false }
-    for case let file as URL in files {
-      let ext = file.pathExtension.lowercased()
-      if supported.contains(ext) || unsupportedVideoExtensions.contains(ext) { return true }
+  private func packageContents(_ package: URL, relativePath: String) -> LeftoverScan {
+    let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
+    var unreadable = false
+    guard let enumerator = FileManager.default.enumerator(
+      at: package, includingPropertiesForKeys: Array(keys), options: [],
+      errorHandler: { _, _ in
+        unreadable = true
+        return true
+      })
+    else { return LeftoverScan(isComplete: false) }
+    let root = package.standardizedFileURL.path
+    var files: [LeftoverFile] = []
+    for case let url as URL in enumerator {
+      guard let values = try? url.resourceValues(forKeys: keys) else {
+        unreadable = true
+        continue
+      }
+      let path = url.standardizedFileURL.path
+      guard values.isRegularFile == true, path.hasPrefix(root + "/") else { continue }
+      let relative = relativePath + "/" + path.dropFirst(root.count + 1)
+      files.append(LeftoverFile(
+        url: url, relativePath: relative, size: Int64(values.fileSize ?? 0),
+        category: Self.leftoverCategory(relativePath: relative)))
     }
-    return false
-  }
-
-  private func packageSize(_ url: URL) -> Int64 {
-    guard let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
-    else { return 0 }
-    var total: Int64 = 0
-    for case let file as URL in files {
-      total += Int64((try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
-    }
-    return total
+    return LeftoverScan(files: files, isComplete: !unreadable)
   }
 }

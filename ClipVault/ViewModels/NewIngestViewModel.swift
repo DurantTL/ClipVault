@@ -165,7 +165,7 @@ import Foundation
         warnings.append("\(folder.label) is on the same drive as another copy, so it does not protect you if that drive fails.")
       }
       copiesByVolume[volume, default: 0] += 1
-      let required = selectedTotalSize * Int64(copiesByVolume[volume] ?? 1)
+      let required = totalCopySize * Int64(copiesByVolume[volume] ?? 1)
       if VolumeCapacity.preflightStatus(
         requiredBytes: required, availableBytes: VolumeCapacity.availableCapacity(for: folder.url)) == .insufficient {
         warnings.append("\(folder.label) does not have enough free space for the selected clips.")
@@ -318,7 +318,8 @@ import Foundation
         bookmarks: (try? bookmarks.bookmark(for: source), try? bookmarks.bookmark(for: destination)),
         settings: settings,
         cameraCardMetadata: cameraCardMetadata,
-        leftovers: leftoverSummary
+        leftovers: leftoverSummary,
+        extraFiles: otherFilesToCopy.map { ExtraFile(sourceRelativePath: $0.relativePath, size: $0.size) }
       ) { self.progress = $0 }
       Self.rememberCameraLabel(cameraCardMetadata.cameraLabel)
       if project.ingestStatus == .complete,
@@ -361,15 +362,27 @@ import Foundation
   /// Everything on the source that the current selection leaves behind.
   var leftoverSummary: LeftoverSummary {
     let selectedIDs = Set(selectedVideos.map(\.id))
-    return LeftoverSummary(scan: leftovers, unselected: videos.filter { !selectedIDs.contains($0.id) })
+    let scan = AppSettings.copiesOtherFiles ? leftovers?.withoutCopiedFiles : leftovers
+    return LeftoverSummary(scan: scan, unselected: videos.filter { !selectedIDs.contains($0.id) })
   }
+
+  /// Other files to copy with the clips; empty unless the option is on.
+  var otherFilesToCopy: [LeftoverFile] {
+    AppSettings.copiesOtherFiles ? leftovers?.filesToCopy ?? [] : []
+  }
+
+  var totalCopySize: Int64 {
+    selectedTotalSize + otherFilesToCopy.reduce(0) { $0 + $1.size }
+  }
+
+  var hasAnythingToCopy: Bool { !selectedVideos.isEmpty || !otherFilesToCopy.isEmpty }
 
   var selectedTotalSize: Int64 { sessions.reduce(0) { $0 + $1.selectedSize } }
   var selectedClipCount: Int { sessions.reduce(0) { $0 + $1.selectedClipCount } }
 
   var destinationCapacityStatus: VolumeCapacity.PreflightStatus {
     VolumeCapacity.preflightStatus(
-      requiredBytes: selectedTotalSize,
+      requiredBytes: totalCopySize,
       availableBytes: destinationFreeSpace
     )
   }
@@ -379,7 +392,7 @@ import Foundation
   }
 
   var destinationCapacityMessage: String? {
-    guard destinationURL != nil, selectedTotalSize > 0 else { return nil }
+    guard destinationURL != nil, totalCopySize > 0 else { return nil }
     switch destinationCapacityStatus {
     case .unknown:
       return "Free space could not be confirmed for this destination. Keep the drive or network share connected during ingest."
@@ -387,11 +400,11 @@ import Foundation
       return nil
     case .lowAfterIngest:
       guard let destinationFreeSpace else { return nil }
-      let remaining = max(0, destinationFreeSpace - selectedTotalSize)
+      let remaining = max(0, destinationFreeSpace - totalCopySize)
       return "Low space warning: about \(FileSizeFormatterUtil.string(remaining)) will remain after this ingest."
     case .insufficient:
       guard let destinationFreeSpace else { return nil }
-      let additional = max(0, selectedTotalSize - destinationFreeSpace)
+      let additional = max(0, totalCopySize - destinationFreeSpace)
       return "Not enough destination space. Free at least \(FileSizeFormatterUtil.string(additional)) more, choose another destination, or select fewer clips."
     }
   }
@@ -402,6 +415,7 @@ import Foundation
     if sourceURL == nil { return "No source selected" }
     if isScanning { return "Scanning source…" }
     if destinationURL == nil { return "Destination not selected" }
+    if hasAnythingToCopy { return "Ready to ingest" }
     if sessions.isEmpty { return "No sessions scanned" }
     if selectedVideos.isEmpty { return "Nothing selected" }
     return "Ready to ingest"

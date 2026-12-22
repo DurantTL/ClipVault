@@ -120,6 +120,7 @@ struct PreflightStatusBadge: View {
 // MARK: - Files that will not be copied
 
 struct LeftoverFilesCard: View {
+  @EnvironmentObject var settings: AppSettings
   @ObservedObject var vm: NewIngestViewModel
   @State private var expanded = false
 
@@ -137,8 +138,21 @@ struct LeftoverFilesCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       } else if let scan = vm.leftovers {
-        content(scan)
-          .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 10) {
+          let copyable = scan.filesToCopy
+          if !copyable.isEmpty {
+            Toggle("Also copy photos, audio and other files", isOn: $settings.copyOtherFiles)
+              .disabled(vm.isIngesting)
+            if settings.copyOtherFiles {
+              Label(copyingText(copyable), systemImage: "checkmark.circle.fill")
+                .font(.caption)
+                .foregroundStyle(.green)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+          }
+          content(settings.copyOtherFiles ? scan.withoutCopiedFiles : scan)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
     }
   }
@@ -147,7 +161,7 @@ struct LeftoverFilesCard: View {
     // Unselected clips already show in the session list above.
     let summary = LeftoverSummary(scan: scan, unselected: [])
     if summary.groups.isEmpty && summary.isComplete {
-      Label("No other files on this source. Everything found is listed above.", systemImage: "checkmark.circle")
+      Label("Nothing else on this source will be left behind.", systemImage: "checkmark.circle")
         .font(.caption)
         .foregroundStyle(.secondary)
     } else {
@@ -202,6 +216,11 @@ struct LeftoverFilesCard: View {
         }
       }
     }
+  }
+
+  private func copyingText(_ files: [LeftoverFile]) -> String {
+    let size = FileSizeFormatterUtil.string(files.reduce(0) { $0 + $1.size })
+    return "\(files.count) file\(files.count == 1 ? "" : "s") (\(size)) will be copied to “\(ExtraFile.folderName)” in the project and verified like clips."
   }
 
   private func title(_ summary: LeftoverSummary, total: Int) -> String {

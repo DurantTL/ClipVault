@@ -4,7 +4,8 @@ extension IngestService {
   func ingest(
     name: String, shootName: String, source: URL, destination: URL, videos: [SourceVideo], bookmarks: (Data?, Data?),
     settings: AppSettings, cameraCardMetadata: IngestCameraCardMetadata,
-    leftovers: LeftoverSummary? = nil, progress: @escaping @MainActor (IngestProgress) -> Void
+    leftovers: LeftoverSummary? = nil, extraFiles: [ExtraFile] = [],
+    progress: @escaping @MainActor (IngestProgress) -> Void
   ) async throws -> ClipVaultProject {
     // Refuse before anything is created: never write into the source folder.
     if SourceDestinationGuard.destinationIsInsideSource(source: source, destination: destination) {
@@ -64,8 +65,10 @@ extension IngestService {
         )
         project.ingestCameraCardMetadata = cameraCardMetadata.isEmpty ? nil : cameraCardMetadata
         project.leftovers = leftovers
+        project.extraFiles = extraFiles
         try self.store.save(project)
-        let total = videos.reduce(Int64(0)) { $0 + $1.size }
+        let total = videos.reduce(Int64(0)) { $0 + $1.size } + extraFiles.reduce(Int64(0)) { $0 + $1.size }
+        let fileCount = videos.count + extraFiles.count
         var done: Int64 = 0
         let started = Date()
         for (idx, v) in videos.enumerated() {
@@ -80,7 +83,7 @@ extension IngestService {
           await progress(
             IngestProgress(
               currentFilename: v.url.lastPathComponent, currentIndex: idx + 1,
-              totalCount: videos.count, copiedBytes: done, totalBytes: total,
+              totalCount: fileCount, copiedBytes: done, totalBytes: total,
               bytesPerSecond: Double(done) / max(1, Date().timeIntervalSince(started)),
               message: self.isPausedNow ? "Paused" : "Copying"))
           var clip = project.clips[idx]
@@ -104,7 +107,7 @@ extension IngestService {
               progress(
                 IngestProgress(
                   currentFilename: v.url.lastPathComponent, currentIndex: idx + 1,
-                  totalCount: videos.count, copiedBytes: copied, totalBytes: total,
+                  totalCount: fileCount, copiedBytes: copied, totalBytes: total,
                   bytesPerSecond: Double(copied) / max(1, Date().timeIntervalSince(started)),
                   message: self.isPausedNow ? "Paused" : "Copying",
                   fileCopiedBytes: copied - fileStart, fileTotalBytes: v.size))
@@ -115,7 +118,7 @@ extension IngestService {
               progress(
                 IngestProgress(
                   currentFilename: v.url.lastPathComponent, currentIndex: idx + 1,
-                  totalCount: videos.count, copiedBytes: fileStart + v.size, totalBytes: total,
+                  totalCount: fileCount, copiedBytes: fileStart + v.size, totalBytes: total,
                   bytesPerSecond: Double(fileStart + v.size) / max(1, Date().timeIntervalSince(started)),
                   message: "Verifying", fileCopiedBytes: checked, fileTotalBytes: v.size))
             }
@@ -141,7 +144,7 @@ extension IngestService {
               // Backup progress is per file; keep the overall ingest position.
               var update = update
               update.currentIndex = idx + 1
-              update.totalCount = videos.count
+              update.totalCount = fileCount
               update.copiedBytes = fileStart + v.size
               update.totalBytes = total
               progress(update)
@@ -195,14 +198,27 @@ extension IngestService {
           self.refreshCounts(&project)
           try self.store.save(project)
         }
+        try await self.copyExtraFiles(
+          project: &project, sourceRoot: source, projectFolder: projectFolder, settings: settings,
+          offset: ProgressOffset(
+            files: videos.count, bytes: done, totalFiles: fileCount, totalBytes: total),
+          progress: progress)
         self.refreshCounts(&project)
-        project.ingestStatus = project.failedClipCount > 0 ? .incomplete : .complete
+        if self.isCancelledNow, !project.unverifiedExtraFiles.isEmpty {
+          project.ingestIncomplete = true
+          project.ingestStatus = .canceled
+          project.canResumeIngest = true
+          try self.store.save(project)
+          return project
+        }
+        project.ingestStatus =
+          project.failedClipCount > 0 || !project.unverifiedExtraFiles.isEmpty ? .incomplete : .complete
         project.ingestIncomplete = project.ingestStatus != .complete
         project.canResumeIngest = project.ingestStatus.canResume
         try self.store.save(project)
         await progress(
           IngestProgress(
-            currentFilename: "", currentIndex: videos.count, totalCount: videos.count,
+            currentFilename: "", currentIndex: fileCount, totalCount: fileCount,
             copiedBytes: total, totalBytes: total,
             message: project.ingestStatus == .complete ? "Complete" : "Completed with issues"))
         return project
