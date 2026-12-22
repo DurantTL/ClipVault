@@ -16,5 +16,35 @@ final class IngestService {
   func cancel() { controlState.withLock { $0.cancelled = true } }
   func pause() { controlState.withLock { $0.paused = true } }
   func resume() { controlState.withLock { $0.paused = false } }
+  /// Receives project state while a copy runs. The library uses it to stay the
+  /// only writer of its project file; without one the service saves directly.
+  typealias Checkpoint = @MainActor (ClipVaultProject) throws -> Void
+
+  func persist(_ project: ClipVaultProject, _ checkpoint: Checkpoint?) async throws {
+    if let checkpoint {
+      try await checkpoint(project)
+    } else {
+      try store.save(project)
+    }
+  }
+
+  /// Verifies a copy this service just wrote. A copy that does not match is
+  /// renamed to `<name>.unverified`, so it is never mistaken for good media and
+  /// the next attempt can copy the clip again.
+  func verifyCopy(source: URL, destination: URL, mode: VerificationMode) async throws -> VerificationOutcome {
+    do {
+      return try await verifier.verify(source: source, destination: destination, mode: mode)
+    } catch let error where VerificationService.isMismatch(error) {
+      throw CopyMismatchError(keptAs: ClipExportService.setAsideUnverified(destination).lastPathComponent)
+    }
+  }
+
   func resetControlState() { controlState.withLock { $0 = (cancelled: false, paused: false) } }
+}
+
+struct CopyMismatchError: LocalizedError {
+  let keptAs: String
+  var errorDescription: String? {
+    "The copy did not match the original and was set aside as \(keptAs)"
+  }
 }

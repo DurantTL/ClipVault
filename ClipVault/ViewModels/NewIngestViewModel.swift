@@ -35,6 +35,11 @@ import Foundation
   /// re-applied whenever Preflight results refresh (Select New Only mode).
   @Published var prefersNewOnlySelection = false
 
+  /// Backup problems found by `refreshBackupIssues`. A blocking issue keeps
+  /// Start Ingest disabled; warnings do not.
+  @Published var backupBlockingIssue: String?
+  @Published var backupWarnings: [String] = []
+
   let scanner = SourceScanner()
   let volumeSourceService = VolumeSourceService()
   let bookmarks = SecurityScopedBookmarkManager()
@@ -114,6 +119,57 @@ import Foundation
       url.appendPathComponent(shoot, isDirectory: true)
     }
     return url
+  }
+
+  /// Checks the configured backup folders against the source, the destination
+  /// and the free space, before any copying starts.
+  func refreshBackupIssues(settings: AppSettings) {
+    var blocking: String?
+    var warnings: [String] = []
+    let roles = IngestService.configuredBackupRoles(for: settings)
+    var folders: [(label: String, url: URL)] = []
+    for role in DestinationRole.allCases where roles.contains(role) {
+      let path = role == .backup1 ? settings.backupDestination1Path : settings.backupDestination2Path
+      let bookmark = role == .backup1
+        ? settings.backupDestination1BookmarkBase64 : settings.backupDestination2BookmarkBase64
+      guard !path.isEmpty else {
+        warnings.append("\(role.label) is turned on, but no folder is chosen.")
+        continue
+      }
+      guard let url = StoragePreferences.backupURL(path: path, bookmarkBase64: bookmark, mountIfNeeded: false),
+        FileManager.default.fileExists(atPath: url.path)
+      else {
+        warnings.append("\(role.label) is not connected.")
+        continue
+      }
+      folders.append((role.label, url))
+    }
+
+    func volumePath(_ url: URL) -> String? {
+      (try? url.resourceValues(forKeys: [.volumeURLKey]))?.volume?.standardizedFileURL.path
+    }
+    let destinationVolume = destinationURL.flatMap(volumePath)
+    var copiesByVolume: [String: Int] = destinationVolume.map { [$0: 1] } ?? [:]
+    for folder in folders {
+      if let sourceURL,
+        SourceDestinationGuard.conflict(
+          source: sourceURL, destination: folder.url, sourceLooksLikeCard: detectedCardType != .generic) != nil {
+        blocking = blocking
+          ?? "\(folder.label) is on the source card. Choose a folder on a different drive so nothing is ever written to the card."
+      }
+      guard let volume = volumePath(folder.url) else { continue }
+      if copiesByVolume[volume] != nil {
+        warnings.append("\(folder.label) is on the same drive as another copy, so it does not protect you if that drive fails.")
+      }
+      copiesByVolume[volume, default: 0] += 1
+      let required = selectedTotalSize * Int64(copiesByVolume[volume] ?? 1)
+      if VolumeCapacity.preflightStatus(
+        requiredBytes: required, availableBytes: VolumeCapacity.availableCapacity(for: folder.url)) == .insufficient {
+        warnings.append("\(folder.label) does not have enough free space for the selected clips.")
+      }
+    }
+    backupBlockingIssue = blocking
+    backupWarnings = warnings
   }
 
   private func updateWindowCleanupDestination() {
@@ -211,6 +267,8 @@ import Foundation
   }
 
   func start(settings: AppSettings) async -> ClipVaultProject? {
+    // A second click must not start a second copy of the same card.
+    guard !isIngesting else { return nil }
     guard let source = sourceURL, let destination = destinationURL else { return nil }
     error = nil
     if let nameError = nameValidationError {
@@ -219,6 +277,11 @@ import Foundation
     }
     if let conflict = destinationConflictError {
       error = conflict
+      return nil
+    }
+    refreshBackupIssues(settings: settings)
+    if let backupBlockingIssue {
+      error = backupBlockingIssue
       return nil
     }
     guard hasSufficientDestinationCapacity else {

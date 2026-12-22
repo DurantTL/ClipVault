@@ -335,4 +335,71 @@ final class IngestServiceTests: XCTestCase {
         .localizedCaseInsensitiveContains("reconnect")
     )
   }
+
+  func testResumeSetsAsideCorruptCopyAndCopiesAgain() async throws {
+    let settings = makeSettings()
+    var (project, service) = try await ingest([try addSourceVideo("C0001.MP4")], settings: settings)
+    XCTAssertNotNil(project.clips[0].ingestDate)
+    let copy = URL(fileURLWithPath: project.clips[0].currentPath)
+    let corrupt = Data(repeating: 0xFF, count: 128)
+    try corrupt.write(to: copy)
+    project.clips[0].copyStatus = .failed
+    project.clips[0].verificationStatus = .failed
+    project.ingestStatus = .incomplete
+
+    let resumed = try await service.resume(
+      project: project, sourceRoot: sourceRoot, settings: settings, progress: { _ in })
+
+    XCTAssertEqual(resumed.ingestStatus, .complete)
+    XCTAssertEqual(resumed.clips[0].verificationStatus, .verified)
+    XCTAssertEqual(try Data(contentsOf: copy), try Data(contentsOf: sourceRoot.appendingPathComponent("C0001.MP4")))
+    XCTAssertEqual(
+      try Data(contentsOf: copy.appendingPathExtension("unverified")), corrupt,
+      "The bad copy is kept, not deleted")
+  }
+
+  func testResumeNeverTouchesAnUnrelatedFileAtAPendingPath() async throws {
+    let settings = makeSettings()
+    var (project, service) = try await ingest([try addSourceVideo("C0001.MP4")], settings: settings)
+    let path = URL(fileURLWithPath: project.clips[0].currentPath)
+    let unrelated = Data(repeating: 0xAA, count: 40)
+    try unrelated.write(to: path)
+    project.clips[0].copyStatus = .pending
+    project.clips[0].verificationStatus = .pending
+    project.ingestStatus = .canceled
+
+    let resumed = try await service.resume(
+      project: project, sourceRoot: sourceRoot, settings: settings, progress: { _ in })
+
+    XCTAssertEqual(try Data(contentsOf: path), unrelated)
+    XCTAssertEqual(resumed.clips[0].currentFilename, "C0001_1.MP4")
+    XCTAssertEqual(resumed.clips[0].relativePath, "C0001_1.MP4")
+    XCTAssertEqual(resumed.clips[0].verificationStatus, .verified)
+  }
+
+  func testBackupInsideSourceIsRefusedAndNothingIsWrittenThere() async throws {
+    let settings = makeSettings()
+    let previous = (
+      settings.backupTransferMode, settings.backupDestination1Path,
+      settings.backupDestination1BookmarkBase64
+    )
+    defer {
+      settings.backupTransferMode = previous.0
+      settings.backupDestination1Path = previous.1
+      settings.backupDestination1BookmarkBase64 = previous.2
+    }
+    let backupRoot = sourceRoot.appendingPathComponent("Backup", isDirectory: true)
+    try FileManager.default.createDirectory(at: backupRoot, withIntermediateDirectories: true)
+    settings.backupTransferMode = "Primary + Backup 1"
+    settings.backupDestination1Path = backupRoot.path
+    settings.backupDestination1BookmarkBase64 = ""
+
+    let (project, service) = try await ingest([try addSourceVideo("C0001.MP4")], settings: settings)
+    XCTAssertEqual(project.clips[0].verificationStatus, .verified)
+    XCTAssertEqual(project.clips[0].destinationRecord(for: .backup1)?.verificationState, .failed)
+
+    let retried = try await service.retryBackups(project: project, settings: settings, progress: { _ in })
+    XCTAssertEqual(retried.clips[0].destinationRecord(for: .backup1)?.verificationState, .failed)
+    XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: backupRoot.path).isEmpty)
+  }
 }

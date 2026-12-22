@@ -19,9 +19,16 @@ struct NewIngestView: View {
     }
     .frame(minWidth: 1150, idealWidth: 1250, minHeight: 740, idealHeight: 820)
     .background(Color(nsColor: .windowBackgroundColor))
-    .onAppear { vm.refreshSources() }
+    .onAppear {
+      vm.refreshSources()
+      vm.refreshBackupIssues(settings: settings)
+    }
+    .onChange(of: backupCheckInputs) { _ in
+      vm.refreshBackupIssues(settings: settings)
+    }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
       vm.refreshSources()
+      vm.refreshBackupIssues(settings: settings)
     }
     .onChange(of: vm.selectedSourceID) { _ in
       preflight.reset()
@@ -307,6 +314,24 @@ struct NewIngestView: View {
             .font(.caption)
             .foregroundStyle(Color.red)
         }
+        if let issue = vm.backupBlockingIssue {
+          Label(issue, systemImage: "exclamationmark.octagon.fill")
+            .font(.caption)
+            .foregroundStyle(Color.red)
+        }
+        ForEach(vm.backupWarnings, id: \.self) { warning in
+          Label(warning, systemImage: "exclamationmark.triangle.fill")
+            .font(.caption)
+            .foregroundStyle(Color.orange)
+        }
+        if skippedReviewCount > 0 {
+          Label(
+            "\(skippedReviewCount) possible duplicate\(skippedReviewCount == 1 ? " is" : "s are") not selected and will not be copied. Check them before formatting the card.",
+            systemImage: "exclamationmark.triangle.fill"
+          )
+          .font(.caption)
+          .foregroundStyle(Color.orange)
+        }
         statusArea
         Spacer(minLength: 8)
         Button("Start Ingest") {
@@ -319,7 +344,9 @@ struct NewIngestView: View {
         }
         .buttonStyle(.borderedProminent)
         .disabled(
-          vm.isScanning
+          vm.isIngesting
+            || vm.isScanning
+            || vm.backupBlockingIssue != nil
             || preflight.isRunning
             || vm.selectedVideos.isEmpty
             || vm.projectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -339,8 +366,23 @@ struct NewIngestView: View {
     .frame(width: 360)
   }
 
+  /// Everything the backup check depends on, as one comparable value.
+  private var backupCheckInputs: [String] {
+    [
+      settings.backupTransferMode, settings.backupDestination1Path, settings.backupDestination2Path,
+      vm.sourceURL?.path ?? "", vm.destinationURL?.path ?? "", vm.detectedCardType.rawValue,
+      String(vm.selectedTotalSize),
+    ]
+  }
+
+  private var skippedReviewCount: Int {
+    vm.sessions.flatMap(\.clips)
+      .filter { !$0.selected && preflight.results[$0.id]?.status.needsReview == true }
+      .count
+  }
+
   private var canRunPreflight: Bool {
-    !vm.isScanning && !vm.videos.isEmpty && vm.destinationURL != nil
+    !vm.isIngesting && !vm.isScanning && !vm.videos.isEmpty && vm.destinationURL != nil
   }
 
   private func runPreflight() {

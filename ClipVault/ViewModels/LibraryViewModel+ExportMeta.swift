@@ -130,7 +130,7 @@ extension LibraryViewModel {
       resolvedMediaURL: { [weak self] clip in self?.resolvedMediaURL(for: clip) },
       replaceClip: { [weak self] id, analyzed in
         guard let self, let updatedIndex = self.project.clips.firstIndex(where: { $0.id == id }) else { return }
-        self.project.clips[updatedIndex] = analyzed
+        self.project.clips[updatedIndex].adoptAnalysis(from: analyzed)
       },
       save: { [weak self] in self?.save() }
     )

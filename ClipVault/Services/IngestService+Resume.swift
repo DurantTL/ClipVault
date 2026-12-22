@@ -7,6 +7,7 @@ extension IngestService {
   func resume(
     project: ClipVaultProject,
     settings: AppSettings,
+    checkpoint: Checkpoint? = nil,
     progress: @escaping @MainActor (IngestProgress) -> Void
   ) async throws -> ClipVaultProject {
     guard let sourceBookmark = project.sourceBookmarkData else {
@@ -17,18 +18,31 @@ extension IngestService {
       )
     }
 
+    return try await resume(
+      project: project, sourceRoot: try security.resolve(sourceBookmark), settings: settings,
+      checkpoint: checkpoint, progress: progress)
+  }
+
+  func resume(
+    project: ClipVaultProject,
+    sourceRoot: URL,
+    settings: AppSettings,
+    checkpoint: Checkpoint? = nil,
+    progress: @escaping @MainActor (IngestProgress) -> Void
+  ) async throws -> ClipVaultProject {
+    let activity = CriticalWork.shared.begin("Resuming an ingest")
+    defer { CriticalWork.shared.end(activity) }
     self.resetControlState()
     self.copyService.isCancelled = { [weak self] in self?.isCancelledNow ?? false }
     self.copyService.isPaused = { [weak self] in self?.isPausedNow ?? false }
 
-    let sourceRoot = try security.resolve(sourceBookmark)
     let projectFolder = security.projectFolderURL(for: project)
     return try await security.withAccessAsync(to: sourceRoot) {
       try await self.security.withAccessAsync(to: projectFolder) {
         var resumed = project
         resumed.ingestStatus = .inProgress
         resumed.canResumeIngest = true
-        try self.store.save(resumed)
+        try await self.persist(resumed, checkpoint)
 
         let unfinished = resumed.clips.indices.filter {
           resumed.clips[$0].verificationStatus != .verified
@@ -47,14 +61,15 @@ extension IngestService {
           } else {
             source = URL(fileURLWithPath: clip.sourcePath.isEmpty ? clip.originalSourcePath : clip.sourcePath)
           }
-          let destination = URL(fileURLWithPath: clip.currentPath)
+          var destination = URL(fileURLWithPath: clip.currentPath)
+          let previousCopyStatus = clip.copyStatus
           guard FileManager.default.fileExists(atPath: source.path) else {
             clip.copyStatus = .failed
             clip.verificationStatus = .failed
             clip.errorMessage = "Source is not connected. Reconnect the source card and try again."
             resumed.clips[index] = clip
             self.refreshCounts(&resumed)
-            try self.store.save(resumed)
+            try await self.persist(resumed, checkpoint)
             continue
           }
 
@@ -67,9 +82,41 @@ extension IngestService {
             clip.copyStatus = .copying
             clip.verificationStatus = .pending
             resumed.clips[index] = clip
-            try self.store.save(resumed)
+            try await self.persist(resumed, checkpoint)
 
-            if !FileManager.default.fileExists(atPath: destination.path) {
+            var existingOutcome: VerificationOutcome?
+            if FileManager.default.fileExists(atPath: destination.path) {
+              do {
+                existingOutcome = try await self.verifier.verify(
+                  source: source, destination: destination, mode: .strong)
+              } catch let error where VerificationService.isMismatch(error) {
+                if previousCopyStatus == .pending {
+                  // We never finished writing this clip, so the file may belong
+                  // to someone else. Leave it alone and copy to a free name.
+                  var reserved = Set(resumed.clips.map {
+                    URL(fileURLWithPath: $0.currentPath).standardizedFileURL.path
+                  })
+                  destination = SafeFilename.uniqueURL(for: destination, reserving: &reserved)
+                  let folder = (clip.relativePath as NSString).deletingLastPathComponent as NSString
+                  clip.currentPath = destination.path
+                  clip.currentFilename = destination.lastPathComponent
+                  clip.relativePath = folder.appendingPathComponent(destination.lastPathComponent)
+                  clip.destinationRelativePath = clip.relativePath
+                } else {
+                  let keptAs = ClipExportService.setAsideUnverified(destination).lastPathComponent
+                  if FileManager.default.fileExists(atPath: destination.path) {
+                    throw CopyMismatchError(keptAs: keptAs)
+                  }
+                }
+              }
+            }
+            let outcome: VerificationOutcome
+            if let existingOutcome {
+              outcome = existingOutcome
+            } else {
+              let fileStart = completedBytes
+              let fileSize = clip.expectedFileSize
+              let filename = clip.currentFilename
               _ = try await self.copyService.copy(
                 from: source,
                 to: destination,
@@ -77,23 +124,27 @@ extension IngestService {
                 totalBytes: totalBytes
               ) { copied in
                 progress(IngestProgress(
-                  currentFilename: clip.currentFilename,
+                  currentFilename: filename,
                   currentIndex: position + 1,
                   totalCount: unfinished.count,
                   copiedBytes: copied,
                   totalBytes: totalBytes,
-                  message: "Resuming copy"
+                  message: "Resuming copy",
+                  fileCopiedBytes: copied - fileStart,
+                  fileTotalBytes: fileSize
                 ))
               }
+              outcome = try await self.verifyCopy(source: source, destination: destination, mode: .strong)
             }
-            let outcome = try await self.verifier.verify(source: source, destination: destination, mode: .strong)
             clip.copyStatus = .copied
             clip.verificationStatus = .verified
             if let checksum = outcome.checksum, !checksum.isEmpty {
               clip.checksum = checksum
             }
             clip.errorMessage = nil
+            clip.ingestDate = Date()
             clip.refreshPrimaryRecord(destinationPath: projectFolder.path, method: VerificationMethod(outcome.mode))
+            await self.metadata.enrich(&clip)
           } catch is CancellationError {
             clip.copyStatus = .pending
             clip.verificationStatus = .pending
@@ -111,7 +162,7 @@ extension IngestService {
           resumed.clips[index] = clip
           completedBytes += clip.expectedFileSize
           self.refreshCounts(&resumed)
-          try self.store.save(resumed)
+          try await self.persist(resumed, checkpoint)
           if resumed.ingestStatus == .canceled { break }
         }
 
@@ -119,7 +170,8 @@ extension IngestService {
         // missing or failed (verified destinations are left alone).
         if resumed.ingestStatus != .canceled, !self.isCancelledNow {
           try await self.retryIncompleteBackups(
-            project: &resumed, projectFolder: projectFolder, settings: settings, progress: progress)
+            project: &resumed, projectFolder: projectFolder, settings: settings,
+            checkpoint: checkpoint, progress: progress)
         }
 
         let wasCanceled = resumed.ingestStatus == .canceled || self.isCancelledNow
@@ -135,7 +187,7 @@ extension IngestService {
           resumed.ingestIncomplete = resumed.ingestStatus != .complete
           resumed.canResumeIngest = resumed.ingestStatus.canResume
         }
-        try self.store.save(resumed)
+        try await self.persist(resumed, checkpoint)
         return resumed
       }
     }

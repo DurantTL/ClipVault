@@ -81,12 +81,12 @@ import SwiftUI
     message = "Preflight complete: \(currentSummary.newCount) new, \(currentSummary.alreadyImportedCount) already imported, \(currentSummary.reviewCount) need review."
   }
 
-  /// Select only clips whose preflight status is New (`.newMedia`).
+  /// Select clips that still need copying (`shouldSelectByDefault`).
   ///
   /// Intentional exceptions / non-selections (still visible in the UI):
   /// - Already at Destination / Already in Project / Already on Backup → excluded
   /// - Possible Duplicate → visible, not treated as New
-  /// - Same Name Different Size → visible, not treated as New
+  /// - Same Name Different Size → selected: reused camera name, different footage
   /// - Missing result after a check → not treated as New
   /// - No results yet → clears selection (never silently Select All)
   func applyNewOnlySelection(to ingest: NewIngestViewModel) {

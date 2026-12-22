@@ -9,6 +9,8 @@ extension IngestService {
     if SourceDestinationGuard.destinationIsInsideSource(source: source, destination: destination) {
       throw PathValidationError.destinationOnSource
     }
+    let activity = CriticalWork.shared.begin("Copying camera media")
+    defer { CriticalWork.shared.end(activity) }
     self.resetControlState()
     self.copyService.isCancelled = { [weak self] in self?.isCancelledNow ?? false }
     self.copyService.isPaused = { [weak self] in self?.isPausedNow ?? false }
@@ -80,6 +82,7 @@ extension IngestService {
               bytesPerSecond: Double(done) / max(1, Date().timeIntervalSince(started)),
               message: self.isPausedNow ? "Paused" : "Copying"))
           var clip = project.clips[idx]
+          let fileStart = done
           let destURL = URL(fileURLWithPath: clip.currentPath)
           try SafeFilename.assertContained(destURL, in: projectFolder)
           clip.copyStatus = .copying
@@ -98,14 +101,21 @@ extension IngestService {
                   currentFilename: v.url.lastPathComponent, currentIndex: idx + 1,
                   totalCount: videos.count, copiedBytes: copied, totalBytes: total,
                   bytesPerSecond: Double(copied) / max(1, Date().timeIntervalSince(started)),
-                  message: self.isPausedNow ? "Paused" : "Copying"))
+                  message: self.isPausedNow ? "Paused" : "Copying",
+                  fileCopiedBytes: copied - fileStart, fileTotalBytes: v.size))
             }
             clip.copyStatus = .copied
             clip.verificationStatus = .copied
             let verificationMode: VerificationMode = resumedFromPartial ? .strong : settings.verificationMode
-            let outcome = try await self.verifier.verify(
+            await progress(
+              IngestProgress(
+                currentFilename: v.url.lastPathComponent, currentIndex: idx + 1,
+                totalCount: videos.count, copiedBytes: fileStart + v.size, totalBytes: total,
+                message: "Verifying", fileCopiedBytes: v.size, fileTotalBytes: v.size))
+            let outcome = try await self.verifyCopy(
               source: v.url, destination: destURL, mode: verificationMode)
             clip.verificationStatus = .verified
+            clip.ingestDate = Date()
             // Persist strong SHA256 only - fast mode never invents a checksum.
             if let checksum = outcome.checksum, !checksum.isEmpty {
               clip.checksum = checksum
@@ -119,9 +129,17 @@ extension IngestService {
               primaryFile: destURL,
               projectFolder: projectFolder,
               relativePath: clip.relativePath,
-              settings: settings,
-              progress: progress
-            )
+              source: source,
+              settings: settings
+            ) { update in
+              // Backup progress is per file; keep the overall ingest position.
+              var update = update
+              update.currentIndex = idx + 1
+              update.totalCount = videos.count
+              update.copiedBytes = fileStart + v.size
+              update.totalBytes = total
+              progress(update)
+            }
             for result in backupResults { clip.setDestinationRecord(result.record()) }
             if let warning = backupResults.combinedWarning {
               clip.errorMessage = "Primary verified. Backup warning: \(warning)"

@@ -4,6 +4,8 @@ import SwiftUI
 struct LibraryView: View {
   @EnvironmentObject var settings: AppSettings
   @StateObject var viewModel: LibraryViewModel
+  let openProject: (ClipVaultProject) -> Void
+  let goHome: () -> Void
   @State private var newFolder = ""
   @State private var showingSettings = false
   @State private var showingPreview = false
@@ -82,7 +84,13 @@ struct LibraryView: View {
   @ToolbarContentBuilder
   private var libraryToolbar: some ToolbarContent {
       ToolbarItemGroup {
-        Button { NewIngestWindowManager.shared.open(settings: settings) { project in viewModel.project = project } } label: {
+        Button { goHome() } label: {
+          Label("Home", systemImage: "house")
+        }
+        .help("Close this project and return to all projects")
+        .disabled(viewModel.isCopying || viewModel.exportProgress != nil)
+
+        Button { NewIngestWindowManager.shared.open(settings: settings, openProject: openProject) } label: {
           Label("New Ingest", systemImage: "tray.and.arrow.down.fill")
         }
         .buttonStyle(.borderedProminent)
@@ -278,16 +286,28 @@ struct LibraryView: View {
       )
       .foregroundStyle(.orange)
       Spacer()
-      if viewModel.isRetryingBackups {
-        ProgressView()
-          .controlSize(.small)
-      }
+      if viewModel.isRetryingBackups { copyStatus }
       Button("Retry Backups") { viewModel.retryBackups() }
         .disabled(viewModel.isRetryingBackups)
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)
     .background(Color.orange.opacity(0.12))
+  }
+
+  @ViewBuilder private var copyStatus: some View {
+    if let progress = viewModel.copyProgress {
+      ProgressView(value: progress.fileFraction)
+        .frame(width: 120)
+      Text("\(progress.message): \(progress.currentFilename)")
+        .font(.caption)
+        .lineLimit(1)
+        .truncationMode(.middle)
+    } else {
+      ProgressView()
+        .controlSize(.small)
+    }
+    Button("Stop") { viewModel.stopCopying() }
   }
 
   private var partialBanner: some View {
@@ -298,10 +318,7 @@ struct LibraryView: View {
       )
       .foregroundStyle(.orange)
       Spacer()
-      if viewModel.isResumingIngest {
-        ProgressView()
-          .controlSize(.small)
-      }
+      if viewModel.isResumingIngest { copyStatus }
       Button("Resume Ingest") { viewModel.resumeIngest() }
         .disabled(viewModel.isResumingIngest)
       Button("Reveal Project Folder") { viewModel.revealProject() }
@@ -353,27 +370,67 @@ private enum EditFolderHandoff {
 private struct LibraryNotificationHandler: ViewModifier {
   @ObservedObject var viewModel: LibraryViewModel
   @Binding var showingPreview: Bool
+  @State private var host = HostWindow()
+
+  /// Menu commands are broadcast to every library, so only the window the user
+  /// is working in may act on them.
+  private func inThisWindow(_ action: () -> Void) {
+    if host.isActive { action() }
+  }
 
   func body(content: Content) -> some View {
     content
+      .background(HostWindowReader(host: host))
       .onChange(of: viewModel.previewClip) { _, clip in showingPreview = clip != nil }
-      .onReceive(NotificationCenter.default.publisher(for: .clipKeep)) { _ in viewModel.setRating(5) }
-      .onReceive(NotificationCenter.default.publisher(for: .clipMaybe)) { _ in viewModel.setRating(3) }
-      .onReceive(NotificationCenter.default.publisher(for: .clipReject)) { _ in viewModel.setRating(1) }
-      .onReceive(NotificationCenter.default.publisher(for: .clipUnrated)) { _ in viewModel.setRating(0) }
-      .onReceive(NotificationCenter.default.publisher(for: .clipRating2)) { _ in viewModel.setRating(2) }
-      .onReceive(NotificationCenter.default.publisher(for: .clipRating4)) { _ in viewModel.setRating(4) }
-      .onReceive(NotificationCenter.default.publisher(for: .clipReveal)) { _ in viewModel.reveal() }
+      .onReceive(NotificationCenter.default.publisher(for: .clipKeep)) { _ in inThisWindow { viewModel.setRating(5) } }
+      .onReceive(NotificationCenter.default.publisher(for: .clipMaybe)) { _ in inThisWindow { viewModel.setRating(3) } }
+      .onReceive(NotificationCenter.default.publisher(for: .clipReject)) { _ in inThisWindow { viewModel.setRating(1) } }
+      .onReceive(NotificationCenter.default.publisher(for: .clipUnrated)) { _ in inThisWindow { viewModel.setRating(0) } }
+      .onReceive(NotificationCenter.default.publisher(for: .clipRating2)) { _ in inThisWindow { viewModel.setRating(2) } }
+      .onReceive(NotificationCenter.default.publisher(for: .clipRating4)) { _ in inThisWindow { viewModel.setRating(4) } }
+      .onReceive(NotificationCenter.default.publisher(for: .clipReveal)) { _ in inThisWindow { viewModel.reveal() } }
       .onReceive(NotificationCenter.default.publisher(for: .clipPreview)) { _ in
-        guard !showingPreview else { return }
+        guard host.isActive, !showingPreview else { return }
         viewModel.previewSelected()
         showingPreview = viewModel.selectedClip != nil
       }
-      .onReceive(NotificationCenter.default.publisher(for: .clipNext)) { _ in viewModel.selectNext() }
-      .onReceive(NotificationCenter.default.publisher(for: .clipPrevious)) { _ in viewModel.selectPrevious() }
+      .onReceive(NotificationCenter.default.publisher(for: .clipNext)) { _ in inThisWindow { viewModel.selectNext() } }
+      .onReceive(NotificationCenter.default.publisher(for: .clipPrevious)) { _ in inThisWindow { viewModel.selectPrevious() } }
       .onReceive(NotificationCenter.default.publisher(for: .clipClosePreview)) { _ in
-        viewModel.closePreview()
-        showingPreview = false
+        inThisWindow {
+          viewModel.closePreview()
+          showingPreview = false
+        }
       }
   }
+}
+
+private final class HostWindow {
+  weak var window: NSWindow?
+
+  /// True when this window, or a sheet attached to it, has keyboard focus.
+  var isActive: Bool {
+    guard let window, let key = NSApp.keyWindow else { return false }
+    return key === window || key === window.attachedSheet
+  }
+}
+
+private struct HostWindowReader: NSViewRepresentable {
+  let host: HostWindow
+
+  final class ReaderView: NSView {
+    var host: HostWindow?
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      host?.window = window
+    }
+  }
+
+  func makeNSView(context: Context) -> ReaderView {
+    let view = ReaderView()
+    view.host = host
+    return view
+  }
+
+  func updateNSView(_ nsView: ReaderView, context: Context) {}
 }

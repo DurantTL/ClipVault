@@ -133,4 +133,81 @@ final class LibraryViewModelTests: XCTestCase {
     XCTAssertEqual(names(.fourPlusStars), ["K.mp4", "F.mp4"])
     XCTAssertEqual(names(.selected, selection: [maybe.id, pendingKeep.id]), ["M.mp4"])
   }
+
+  // MARK: - Edits made while background work runs
+
+  func testRatingsMadeDuringResumeSurviveCheckpoints() throws {
+    let done = makeClip("A.mp4")
+    let pending = makeClip("B.mp4", copied: false)
+    let vm = makeViewModel([done, pending])
+    vm.ingestCheckpointBase = vm.project
+    var snapshot = vm.project
+
+    vm.selectedClipID = pending.id
+    vm.selectedClipIDs = [done.id, pending.id]
+    vm.setRating(5)
+    vm.addProductionTagToSelection("Sermon")
+
+    snapshot.clips[1].copyStatus = .copied
+    snapshot.clips[1].verificationStatus = .verified
+    snapshot.clips[1].duration = 12
+    snapshot.verifiedClipCount = 2
+    try vm.applyIngestCheckpoint(snapshot)
+
+    XCTAssertEqual(vm.project.clips.map(\.rating), [5, 5])
+    XCTAssertEqual(vm.project.clips[1].productionTags, ["Sermon"])
+    XCTAssertEqual(vm.project.clips[1].verificationStatus, .verified)
+    XCTAssertEqual(vm.project.clips[1].duration, 12)
+    XCTAssertEqual(vm.project.verifiedClipCount, 2)
+
+    let saved = try ProjectStore().load(from: folder)
+    XCTAssertEqual(saved.clips.map(\.rating), [5, 5], "The project file keeps the edits too")
+  }
+
+  func testAnalysisResultKeepsRatingAndBackupWarning() {
+    var clip = makeClip("A.mp4")
+    var analyzed = clip
+    analyzed.analysisStatus = .failed
+    analyzed.focusScore = 80
+    analyzed.errorMessage = "Local analysis failed"
+    clip.applyRating(4)
+    clip.customNotes = "Good take"
+    clip.errorMessage = "Primary verified. Backup warning: Backup 1 is not connected."
+
+    clip.adoptAnalysis(from: analyzed)
+
+    XCTAssertEqual(clip.rating, 4)
+    XCTAssertEqual(clip.cullStatus, .keep)
+    XCTAssertEqual(clip.customNotes, "Good take")
+    XCTAssertEqual(clip.focusScore, 80)
+    XCTAssertEqual(clip.errorMessage, "Primary verified. Backup warning: Backup 1 is not connected.")
+  }
+
+  // MARK: - New Ingest
+
+  func testStartIsIgnoredWhileAnIngestIsRunning() async throws {
+    let destination = folder.appendingPathComponent("Out", isDirectory: true)
+    try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+    let vm = NewIngestViewModel()
+    vm.sourceURL = folder.appendingPathComponent("Card", isDirectory: true)
+    vm.destinationURL = destination
+    vm.isIngesting = true
+
+    let project = await vm.start(settings: AppSettings())
+
+    XCTAssertNil(project)
+    XCTAssertTrue(vm.isIngesting, "The running ingest is left alone")
+    XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: destination.path).isEmpty)
+  }
+
+  func testCriticalWorkIsActiveOnlyWhileRunning() {
+    let work = CriticalWork()
+    XCTAssertFalse(work.isActive)
+    let first = work.begin("first")
+    let second = work.begin("second")
+    work.end(first)
+    XCTAssertTrue(work.isActive)
+    work.end(second)
+    XCTAssertFalse(work.isActive)
+  }
 }

@@ -109,6 +109,12 @@ struct BatchMetadataEdit {
   @Published internal(set) var canRetryProjectSave = false
   @Published internal(set) var isResumingIngest = false
   @Published internal(set) var isRetryingBackups = false
+  @Published internal(set) var copyProgress: IngestProgress?
+  /// Last state received from the running copy; see `applyIngestCheckpoint`.
+  var ingestCheckpointBase: ClipVaultProject?
+
+  /// A resume or backup retry is changing files in this project.
+  var isCopying: Bool { isResumingIngest || isRetryingBackups }
 
   let store = ProjectStore()
   let mover = FileMoveService()

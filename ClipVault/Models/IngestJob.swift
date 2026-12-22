@@ -168,5 +168,10 @@ struct IngestProgress: Equatable {
   var bytesPerSecond: Double = 0
   var message = "Ready"
   var backupMessage = "Primary only"
+  var fileCopiedBytes: Int64 = 0
+  var fileTotalBytes: Int64 = 0
+  var fileFraction: Double {
+    fileTotalBytes == 0 ? 0 : min(1, max(0, Double(fileCopiedBytes) / Double(fileTotalBytes)))
+  }
   var fraction: Double { totalBytes == 0 ? 0 : min(1, Double(copiedBytes) / Double(totalBytes)) }
 }

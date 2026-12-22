@@ -42,8 +42,23 @@ final class TextEditingMonitor: ObservableObject {
   }
 }
 
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard CriticalWork.shared.isActive else { return .terminateNow }
+    let alert = NSAlert()
+    alert.alertStyle = .warning
+    alert.messageText = "Files are still being copied"
+    alert.informativeText =
+      "If you quit now, the copy stops before it is finished. An ingest can be resumed later, but an export has to be started again. Do not format the card yet."
+    alert.addButton(withTitle: "Keep Copying")
+    alert.addButton(withTitle: "Quit Anyway")
+    return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+  }
+}
+
 @main
 struct ClipVaultApp: App {
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
   @StateObject private var settings = AppSettings()
   @StateObject private var textEditingMonitor = TextEditingMonitor()
   @AppStorage("appAppearance") private var appAppearanceRaw = AppAppearance.system.rawValue

@@ -50,6 +50,13 @@ final class VerificationService {
     }.value
   }
 
+  /// True when the copy was read and does not match its source, as opposed to a
+  /// disconnected drive or a permission problem.
+  static func isMismatch(_ error: Error) -> Bool {
+    let error = error as NSError
+    return error.domain == "ClipVault" && (error.code == 1 || error.code == 2)
+  }
+
   private static func sha256(_ url: URL) throws -> String {
     let handle = try FileHandle(forReadingFrom: url)
     defer { try? handle.close() }

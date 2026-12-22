@@ -24,10 +24,10 @@ enum PreflightClipStatus: String, CaseIterable, Codable, Sendable {
   var isNew: Bool { self == .newMedia }
 
   /// Select New Only / skip-already-copied default selection.
-  /// Only `.newMedia` returns true. Review statuses (Possible Duplicate,
-  /// Same Name Different Size) and already-imported statuses return false so
-  /// they stay visible without being silently treated as New.
-  var shouldSelectByDefault: Bool { self == .newMedia }
+  /// Cameras reuse names after a card is formatted, so a matching name with a
+  /// different size is different footage and must not be left behind. Possible
+  /// duplicates stay unselected, and New Ingest warns about them before copying.
+  var shouldSelectByDefault: Bool { self == .newMedia || self == .sameNameDifferentSize }
 
   var needsReview: Bool {
     self == .possibleDuplicate || self == .sameNameDifferentSize
@@ -147,7 +147,7 @@ actor PreflightMediaCheckService {
           status: .sameNameDifferentSize,
           matchedPath: differentSize.path,
           matchedLocationLabel: differentSize.locationLabel,
-          reason: "A file with the same name exists, but its size is different."
+          reason: "A file with the same name exists, but its size is different, so this is treated as separate footage and will be copied under a safe name."
         )
         continue
       }
