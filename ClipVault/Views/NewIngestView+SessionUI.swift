@@ -22,7 +22,7 @@ struct SessionCard: View {
               .font(.headline)
             badge(session.cameraType, color: .secondary)
             if selected && !session.isPartiallySelected {
-              badge("Selected", color: .accentColor)
+              badge("Selected", color: .brandText)
             }
             if session.isPartiallySelected {
               badge("Partial selection", color: .orange)
@@ -78,14 +78,14 @@ struct SessionCard: View {
     .padding(14)
     .background(
       selected
-        ? Color.accentColor.opacity(0.12)
-        : Color(nsColor: .controlBackgroundColor),
+        ? Color.brandPale
+        : Color.brandPage,
       in: RoundedRectangle(cornerRadius: 16)
     )
     .overlay(
       RoundedRectangle(cornerRadius: 16)
         .stroke(
-          selected ? Color.accentColor : Color.secondary.opacity(0.16),
+          selected ? Color.brandText : Color.secondary.opacity(0.16),
           lineWidth: selected ? 2 : 1
         )
     )
@@ -129,7 +129,7 @@ struct SessionCard: View {
             } else if clip.selected {
               Image(systemName: "checkmark.circle.fill")
                 .font(.caption)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.brandText)
                 .background(.thinMaterial, in: Circle())
                 .padding(3)
             }
@@ -194,7 +194,7 @@ struct ClipSelectionRow: View {
     if let preflightResult, preflightResult.status.needsReview {
       return preflightResult.status.color.opacity(isSelected ? 0.14 : 0.08)
     }
-    return isSelected ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(0.06)
+    return isSelected ? Color.brandPale : Color.secondary.opacity(0.06)
   }
 }
 
@@ -286,15 +286,15 @@ struct SourceVolumeCard: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
         isSelected
-          ? Color.accentColor.opacity(0.18)
-          : Color(nsColor: .controlBackgroundColor),
+          ? Color.brandPale
+          : Color.brandPage,
         in: RoundedRectangle(cornerRadius: 10)
       )
       .overlay(
         RoundedRectangle(cornerRadius: 10)
           .stroke(
             isSelected
-              ? Color.accentColor.opacity(0.55)
+              ? Color.brandText
               : Color.secondary.opacity(0.12)
           )
       )

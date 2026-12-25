@@ -43,6 +43,7 @@ struct SuggestedRatingsView: View {
       priorities
     }
     .frame(minWidth: 960, idealWidth: 1080, minHeight: 620, idealHeight: 720)
+    .background(Color.brandPage)
     .onAppear {
       clipIDs = vm.project.clips.filter {
         $0.rating == 0 && $0.cullStatus == .unrated && ($0.copyStatus == .copied || $0.verificationStatus == .verified)
@@ -53,7 +54,7 @@ struct SuggestedRatingsView: View {
   private func header(waiting: [Clip], unchecked: [Clip], suggestions: [UUID: ClipSuggestion]) -> some View {
     HStack(alignment: .center, spacing: 12) {
       VStack(alignment: .leading, spacing: 4) {
-        Text("Suggested ratings").font(.title.bold())
+        Text("Suggested ratings").font(.brand(28))
         Text(status(waiting: waiting.count, unchecked: unchecked.count))
           .foregroundStyle(.secondary)
       }
@@ -73,8 +74,7 @@ struct SuggestedRatingsView: View {
           vm.applyRatings(ratings)
           for clip in waiting { handled[clip.id] = .accepted }
         }
-        .buttonStyle(.borderedProminent)
-        .tint(.brandTeal)
+        .buttonStyle(.brand)
       }
       Button("Done") { dismiss() }
         .keyboardShortcut(.defaultAction)
@@ -122,11 +122,10 @@ struct SuggestedRatingsView: View {
           vm.applyRatings([clip.id: stars])
           handled[clip.id] = .accepted
         }
-        .buttonStyle(.borderedProminent)
-        .tint(.brandTeal)
+        .buttonStyle(.brand)
         Button("Skip") { handled[clip.id] = .skipped }
       case .accepted:
-        Label("Rated", systemImage: "checkmark").foregroundStyle(Color.brandTeal)
+        Label("Rated", systemImage: "checkmark").foregroundStyle(Color.brandText)
         Button("Undo") {
           vm.applyRatings([clip.id: 0])
           handled[clip.id] = nil
@@ -178,7 +177,7 @@ struct SuggestedRatingsView: View {
     .padding(22)
     .frame(width: 270, alignment: .leading)
     .frame(maxHeight: .infinity)
-    .background(Color.brandTeal.opacity(0.10))
+    .background(Color.brandPale)
   }
 
   private func priority(_ keyPath: WritableKeyPath<RatingPriorities, Bool>) -> Binding<Bool> {

@@ -50,6 +50,9 @@ jobs:
             build
 
       - name: Test
+        env:
+          # xcodebuild passes TEST_RUNNER_ variables to the tests without the prefix.
+          TEST_RUNNER_SLATEBOX_SCREENS_DIR: ${{ runner.temp }}/screens
         run: |
           xcodebuild \
             -project SlateBox.xcodeproj \
@@ -58,3 +61,12 @@ jobs:
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO \
             test
+
+      - name: Keep pictures of the screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: warn
+          retention-days: 14

@@ -26,11 +26,12 @@ struct AssistantsView: View {
       }
     }
     .frame(minWidth: 940, idealWidth: 1020, minHeight: 600, idealHeight: 680)
+    .background(Color.brandPage)
   }
 
   private var onThisMac: some View {
     VStack(alignment: .leading, spacing: 14) {
-      Text("On this Mac").font(.title.bold())
+      Text("On this Mac").font(.brand(28))
       Text("These checks never send your footage anywhere and work without the internet.")
         .foregroundStyle(.secondary)
       Toggle(isOn: $checkAfterIngest) {
@@ -52,7 +53,7 @@ struct AssistantsView: View {
   private var outside: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
-        Text("Outside AI apps").font(.title.bold())
+        Text("Outside AI apps").font(.brand(28))
         Text("Claude Duet for Mac can read a folder you share with it. \(AppBrand.appName) writes your clip list there. Other AI apps can use the same folder if you give them its files.")
           .foregroundStyle(.secondary)
 
@@ -65,8 +66,7 @@ struct AssistantsView: View {
               .font(.callout)
               .foregroundStyle(.secondary)
             Button("Create or Update Folder…") { share() }
-              .buttonStyle(.borderedProminent)
-              .tint(.brandTeal)
+              .buttonStyle(.brand)
             Text("In Claude Duet, add that folder in Settings > This Mac, then ask it to read “Read me first” and suggest ratings.")
               .font(.callout)
           }
@@ -102,7 +102,7 @@ struct AssistantsView: View {
       .padding(24)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .background(Color.brandTeal.opacity(0.08))
+    .background(Color.brandPale)
   }
 
   private func suggestionRow(_ suggestion: AssistantSuggestion) -> some View {

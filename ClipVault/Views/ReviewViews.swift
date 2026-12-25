@@ -13,18 +13,30 @@ struct ViewModePicker: View {
   @AppStorage(ViewMode.storageKey) private var modeRaw = ViewMode.simple.rawValue
 
   var body: some View {
-    Picker("View", selection: $modeRaw) {
-      ForEach(ViewMode.allCases) { Text($0.rawValue).tag($0.rawValue) }
+    HStack(spacing: 3) {
+      ForEach(ViewMode.allCases) { mode in
+        let isOn = mode.rawValue == modeRaw
+        Button { modeRaw = mode.rawValue } label: {
+          Text(mode.rawValue)
+            .font(.system(size: 14, weight: .bold))
+            .foregroundStyle(isOn ? Color.white : .brandInk)
+            .padding(.horizontal, 16)
+            .frame(height: 30)
+            .background(isOn ? Color.brandTeal : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+      }
     }
-    .pickerStyle(.segmented)
-    .labelsHidden()
+    .padding(3)
+    .background(Color.brandPale, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.brandLine))
     .fixedSize()
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("View")
     .help("Simple shows only what you need. Full shows every control.")
   }
-}
-
-extension Color {
-  static let brandTeal = Color(red: 0.043, green: 0.431, blue: 0.416)
 }
 
 /// Search across what is known about each clip.
@@ -45,9 +57,9 @@ struct LibrarySearchField: View {
       }
     }
     .padding(.horizontal, 10)
-    .padding(.vertical, 6)
-    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 9))
-    .overlay(RoundedRectangle(cornerRadius: 9).stroke(.quaternary))
+    .frame(height: 36)
+    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: 10))
+    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brandLine, lineWidth: 1.5))
   }
 }
 
@@ -68,7 +80,8 @@ struct ReviewView: View {
       picture
       if let clip {
         Text(caption(for: clip))
-          .foregroundStyle(.secondary)
+          .font(isSimple ? .title3 : .body)
+          .foregroundStyle(Color.brandMuted)
         if let problem = clip.soundProblem {
           Label("Sound: \(problem)", systemImage: "speaker.slash").foregroundStyle(.orange)
         }
@@ -76,8 +89,11 @@ struct ReviewView: View {
       decisions
       filmstrip
     }
-    .padding(18)
+    .padding(.horizontal, isSimple ? 32 : 18)
+    .padding(.vertical, 18)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .foregroundStyle(Color.brandInk)
+    .background(Color.brandPage)
     .onAppear {
       vm.playsInWindow = true
       load(play: false)
@@ -94,9 +110,8 @@ struct ReviewView: View {
 
   private var header: some View {
     HStack(spacing: 16) {
-      if isSimple { Text("Which clips are good?").font(.title2.bold()) }
-      ProgressView(value: Double(rated), total: Double(max(clips.count, 1)))
-        .tint(.brandTeal)
+      if isSimple { Text("Which clips are good?").font(.brand(28)) }
+      BrandProgressBar(value: Double(rated) / Double(max(clips.count, 1)))
         .accessibilityLabel("Clips rated")
       Text(clips.count == rated ? "All rated" : "\(clips.count - rated) left")
         .font(.headline)
@@ -126,28 +141,32 @@ struct ReviewView: View {
 
   private var decisions: some View {
     HStack(spacing: 12) {
-      decision("Reject", hint: "Skip this one", status: .reject, background: Color.red.opacity(0.16), foreground: .primary)
-      decision("Maybe", hint: "Decide later", status: .maybe, background: Color.orange.opacity(0.22), foreground: .primary)
-      decision("Keep", hint: "Send to the editor", status: .keep, background: .brandTeal, foreground: .white)
+      decision("Reject", hint: "Skip this one", status: .reject)
+      decision("Maybe", hint: "Decide later", status: .maybe)
+      decision("Keep", hint: "Send to the editor", status: .keep)
     }
     .frame(maxWidth: 860)
     .disabled(clip == nil)
   }
 
-  private func decision(
-    _ title: String, hint: String, status: CullStatus, background: Color, foreground: Color
-  ) -> some View {
+  private func decision(_ title: String, hint: String, status: CullStatus) -> some View {
     Button { vm.decide(status) } label: {
       VStack(spacing: 2) {
-        Text(title).font(isSimple ? .title2.bold() : .headline)
+        Text(title).font(isSimple ? .brand(23) : .system(size: 16, weight: .bold))
         if isSimple { Text(hint).font(.callout) }
       }
-      .frame(maxWidth: .infinity, minHeight: isSimple ? 64 : 40)
-      .foregroundStyle(foreground)
-      .background(background, in: RoundedRectangle(cornerRadius: 12))
-      .contentShape(RoundedRectangle(cornerRadius: 12))
+      .frame(maxWidth: .infinity, minHeight: isSimple ? 74 : 48)
+      .foregroundStyle(status.ink)
+      .background(status.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .overlay {
+        if clip?.cullStatus == status {
+          RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.brandInk, lineWidth: 3)
+        }
+      }
+      .contentShape(RoundedRectangle(cornerRadius: 14))
     }
     .buttonStyle(.plain)
+    .accessibilityAddTraits(clip?.cullStatus == status ? .isSelected : [])
   }
 
   private var filmstrip: some View {
@@ -200,10 +219,12 @@ private struct FilmstripItem: View {
         .clipShape(RoundedRectangle(cornerRadius: 7))
         .overlay(
           RoundedRectangle(cornerRadius: 7)
-            .stroke(selected ? Color.brandTeal : .clear, lineWidth: 3))
+            .stroke(selected ? Color.brandText : .clear, lineWidth: 3))
       Text(clip.cullStatus.label)
         .font(.caption.bold())
-        .foregroundStyle(clip.cullStatus == .unrated ? Color.secondary : .primary)
+        .foregroundStyle(clip.cullStatus.ink)
+        .frame(width: 104, height: 20)
+        .background(clip.cullStatus.fill, in: RoundedRectangle(cornerRadius: 6))
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(clip.currentFilename), \(clip.cullStatus.label)")
@@ -219,8 +240,8 @@ struct ClipThumbnail: View {
       Color.black.overlay(Image(nsImage: image).resizable().scaledToFill()).clipped()
     } else {
       ZStack {
-        Rectangle().fill(.quaternary)
-        Image(systemName: "video").foregroundStyle(.secondary)
+        Rectangle().fill(Color.brandPale)
+        Image(systemName: "film").font(.title2).foregroundStyle(Color.brandMuted)
       }
     }
   }

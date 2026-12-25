@@ -33,6 +33,7 @@ struct SimilarTakesView: View {
       }
     }
     .frame(minWidth: 1000, idealWidth: 1120, minHeight: 660, idealHeight: 760)
+    .background(Color.brandPage)
     .onDisappear { player.stop() }
     .onChange(of: selected?.id) { play(nil) }
   }
@@ -40,7 +41,7 @@ struct SimilarTakesView: View {
   private func header(_ groups: [TakeGroup]) -> some View {
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
-        Text("Similar takes").font(.title.bold())
+        Text("Similar takes").font(.brand(28))
         Text(
           groups.isEmpty
             ? "Found by comparing pictures on this Mac."
@@ -82,13 +83,13 @@ struct SimilarTakesView: View {
               Spacer()
               if group.clipIDs.contains(where: { clip($0)?.cullStatus == .keep }) {
                 Image(systemName: "checkmark.circle.fill")
-                  .foregroundStyle(Color.brandTeal)
+                  .foregroundStyle(Color.brandText)
                   .accessibilityLabel("Has a keeper")
               }
             }
             .padding(8)
             .background(
-              group.id == selected.id ? Color.brandTeal.opacity(0.18) : .clear,
+              group.id == selected.id ? Color.brandPale : .clear,
               in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
           }
@@ -155,13 +156,13 @@ struct SimilarTakesView: View {
           .clipShape(RoundedRectangle(cornerRadius: 9))
           .overlay(
             RoundedRectangle(cornerRadius: 9)
-              .stroke(playingID == take.id ? Color.brandTeal : .clear, lineWidth: 3))
+              .stroke(playingID == take.id ? Color.brandText : .clear, lineWidth: 3))
       }
       .buttonStyle(.plain)
       .accessibilityLabel("Play take \(number), \(take.currentFilename)")
       HStack {
         Text("Take \(number)").font(.headline)
-        if isPick { Text("Suggested").font(.caption.bold()).foregroundStyle(Color.brandTeal) }
+        if isPick { Text("Suggested").font(.caption.bold()).foregroundStyle(Color.brandText) }
         Spacer()
         StatusBadge(status: take.cullStatus)
       }
@@ -178,8 +179,7 @@ struct SimilarTakesView: View {
       }
       HStack {
         Button("Keep") { vm.applyRatings([take.id: max(4, take.rating)]) }
-          .buttonStyle(.borderedProminent)
-          .tint(.brandTeal)
+          .buttonStyle(.brand)
           .disabled(take.cullStatus == .keep)
         Button("Remove") { vm.setSeparatedClips(vm.project.separatedClipIDs + [take.id]) }
           .help("Take this clip out of the group. The clip itself is not changed.")

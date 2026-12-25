@@ -74,13 +74,12 @@ struct ClipCardView: View {
       .foregroundStyle(.secondary)
     }
     .padding(10)
-    .background(hovering ? Color.accentColor.opacity(0.08) : Color(nsColor: .controlBackgroundColor))
+    .background(hovering || selected ? Color.brandPale : .brandPage)
     .overlay(
       RoundedRectangle(cornerRadius: 18, style: .continuous)
-        .stroke(selected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: selected ? 3 : 1)
+        .strokeBorder(selected ? Color.brandText : .brandLine, lineWidth: selected ? 3 : 1)
     )
     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    .shadow(color: .black.opacity(selected ? 0.16 : 0.06), radius: selected ? 10 : 4, y: 3)
     .onHover { hovering = $0 }
   }
 
@@ -94,7 +93,7 @@ struct ClipCardView: View {
     } else {
       ZStack {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
-          .fill(.quaternary)
+          .fill(Color.brandPale)
         VStack(spacing: 8) {
           Image(systemName: placeholderIcon)
             .font(.system(size: 34, weight: .semibold))
@@ -222,22 +221,10 @@ struct StatusBadge: View {
 
   var body: some View {
     Text(status.label)
-      .font(.caption.bold())
-      .padding(.horizontal, 8)
-      .padding(.vertical, 4)
-      .foregroundStyle(foreground)
-      .background(background)
-      .clipShape(Capsule())
+      .font(.callout.bold())
+      .padding(.horizontal, 10)
+      .padding(.vertical, 3)
+      .foregroundStyle(status.ink)
+      .background(status.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
   }
-
-  var background: Color {
-    switch status {
-    case .keep: .green.opacity(0.88)
-    case .maybe: .yellow.opacity(0.90)
-    case .reject: .red.opacity(0.70)
-    case .unrated: .black.opacity(0.24)
-    }
-  }
-
-  var foreground: Color { status == .maybe ? .black : .white }
 }

@@ -76,7 +76,7 @@ This writes `ClipVault/Assets.xcassets/AppIcon.appiconset/icon_16x16_1x.png` thr
 
 ## Ingest workflow
 
-1. Click **New Ingest** and choose a source — an SD card, mounted drive, or folder.
+1. Click **Copy a Card** on the home screen, or **New Ingest** in the library, and choose a source — an SD card, mounted drive, or folder.
 2. SlateBox scans the source and detects the card layout:
    - **Sony:** prioritizes `PRIVATE/M4ROOT/CLIP`. Proxy files in `PRIVATE/M4ROOT/SUB` are skipped unless **Include Proxy Files** is enabled.
    - **Canon/DCF:** detects a root `DCIM` folder and scans video formats (`.MP4`, `.MOV`, `.CRM`). Photo and sidecar formats (`.JPG`, `.CR3`, `.THM`) are ignored.

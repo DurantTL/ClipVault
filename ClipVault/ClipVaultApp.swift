@@ -61,23 +61,12 @@ struct ClipVaultApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
   @StateObject private var settings = AppSettings()
   @StateObject private var textEditingMonitor = TextEditingMonitor()
-  @AppStorage("appAppearance") private var appAppearanceRaw = AppAppearance.system.rawValue
-  @AppStorage("appAccentColor") private var appAccentColorRaw = AppAccentColor.system.rawValue
-
-  private var appAppearance: AppAppearance {
-    AppAppearance(rawValue: appAppearanceRaw) ?? .system
-  }
-
-  private var appAccentColor: AppAccentColor {
-    AppAccentColor(rawValue: appAccentColorRaw) ?? .system
-  }
 
   var body: some Scene {
     WindowGroup(AppBrand.appName) {
       RootView()
         .environmentObject(settings)
-        .preferredColorScheme(appAppearance.colorScheme)
-        .tint(appAccentColor.color)
+        .modifier(BrandAppearance())
     }
     .commands {
       CommandMenu("Clip") {
@@ -126,8 +115,7 @@ struct ClipVaultApp: App {
     Settings {
       SettingsView()
         .environmentObject(settings)
-        .preferredColorScheme(appAppearance.colorScheme)
-        .tint(appAccentColor.color)
+        .modifier(BrandAppearance())
     }
     .defaultSize(width: 900, height: 700)
     .windowResizability(.contentMinSize)
