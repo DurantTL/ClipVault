@@ -38,7 +38,8 @@ final class ScreenTests: XCTestCase {
   func testCopyScreens() throws {
     for mode in ViewMode.allCases {
       UserDefaults.standard.set(mode.rawValue, forKey: ViewMode.storageKey)
-      try draw(NewIngestView(vm: makeIngest(), openProject: { _ in }), "copy-\(mode.rawValue)")
+      let ingest = makeIngest()
+      try draw(NewIngestView(vm: ingest, openProject: { _ in }), "copy-\(mode.rawValue)")
     }
   }
 
@@ -167,7 +168,7 @@ final class ScreenTests: XCTestCase {
       let clips = (0..<count).map { index in
         ScannedVideo(
           url: URL(fileURLWithPath: "/Volumes/A-CAM/C04\(10 + index).MP4"), filename: "C04\(10 + index).MP4",
-          fileSize: size, createdAt: start, cameraType: "Sony", sourceRelativePath: "C04\(10 + index).MP4")
+          fileSize: size, createdAt: start, modifiedAt: start, duration: nil, cameraType: "Sony", sourceRelativePath: "C04\(10 + index).MP4")
       }
       return IngestSession(
         title: title, date: start, startTime: start, endTime: start.addingTimeInterval(3600), clips: clips,
