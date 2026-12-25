@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- A new look on every screen, in light and dark: one teal palette that matches the
+  app icon, clearer headings and larger main buttons. "Standard" is a new accent
+  color and the default; a color you chose in Settings is kept.
+- New home screen with one clear starting point and recent projects as pictures
+  with their Keep, Maybe and Reject counts.
+- Simple view ends a copy with a result screen that says what was checked, whether
+  the backup is finished, and what is still on the card.
 - Sound checks: silence, very low level, distortion, and a silent left or right
   channel are shown in the review screen, Suggested Ratings, the inspector and the
   analysis report. Sound only affects suggested ratings if "Clear sound" is on.

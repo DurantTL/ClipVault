@@ -24,6 +24,7 @@ final class NewIngestWindowManager {
       onClose: { NewIngestWindowManager.shared.close() }
     )
     .environmentObject(settings)
+    .modifier(BrandAppearance())
 
     let window = NSWindow(
       contentRect: NSRect(origin: .zero, size: defaultSize),
@@ -50,6 +51,8 @@ final class NewIngestWindowManager {
     NSApp.activate(ignoringOtherApps: true)
     currentWindow = window
   }
+
+  var isOpen: Bool { currentWindow?.isVisible == true }
 
   func close() {
     currentWindow?.close()

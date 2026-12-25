@@ -18,6 +18,7 @@ enum AppAppearance: String, CaseIterable, Identifiable {
 }
 
 enum AppAccentColor: String, CaseIterable, Identifiable {
+  case standard = "Standard"
   case system = "System"
   case blue = "Blue"
   case purple = "Purple"
@@ -29,6 +30,7 @@ enum AppAccentColor: String, CaseIterable, Identifiable {
 
   var color: Color {
     switch self {
+    case .standard: return .brandTeal
     case .system: return Color(nsColor: .controlAccentColor)
     case .blue: return .blue
     case .purple: return .purple
@@ -43,7 +45,7 @@ struct SettingsView: View {
   @EnvironmentObject var settings: AppSettings
   @AppStorage("settingsSelectedTab") private var selectedTabRaw = SettingsTab.storage.rawValue
   @AppStorage("appAppearance") private var appAppearanceRaw = AppAppearance.system.rawValue
-  @AppStorage("appAccentColor") private var appAccentColorRaw = AppAccentColor.system.rawValue
+  @AppStorage("appAccentColor") private var appAccentColorRaw = AppAccentColor.standard.rawValue
   @AppStorage("showFullStoragePaths") private var showFullStoragePaths = true
 
   @State private var localPreviewUsage: Int64 = 0
@@ -71,7 +73,7 @@ struct SettingsView: View {
   }
 
   private var appAccentColor: AppAccentColor {
-    AppAccentColor(rawValue: appAccentColorRaw) ?? .system
+    AppAccentColor(rawValue: appAccentColorRaw) ?? .standard
   }
 
   var body: some View {
@@ -541,12 +543,12 @@ struct SettingsView: View {
 
       settingsCard("Reset Appearance") {
         settingRow(
-          "Use macOS defaults",
-          description: "Return to the system appearance and system accent color."
+          "Use the standard look",
+          description: "Follow the Mac's light or dark setting and use the standard accent color."
         ) {
           Button("Reset") {
             appAppearanceRaw = AppAppearance.system.rawValue
-            appAccentColorRaw = AppAccentColor.system.rawValue
+            appAccentColorRaw = AppAccentColor.standard.rawValue
           }
         }
       }

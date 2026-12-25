@@ -7,7 +7,7 @@ extension PreflightClipStatus {
     switch self {
     case .newMedia: return .green
     case .alreadyInDestination, .alreadyInAnotherProject, .alreadyOnBackup:
-      return .blue
+      return .brandText
     case .possibleDuplicate: return .orange
     case .sameNameDifferentSize: return .red
     }
@@ -53,7 +53,7 @@ struct PreflightSummaryCard: View {
             summaryPill(
               "Imported",
               count: preflight.summary.alreadyImportedCount,
-              color: .blue
+              color: .brandText
             )
             summaryPill(
               "Review",

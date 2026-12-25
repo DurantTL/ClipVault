@@ -63,7 +63,11 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 ## Views, ratings and assistants
 
 - [ ] Simple / Full switch works in the library and New Ingest, and is remembered after relaunch
-- [ ] Simple New Ingest: choose a card, untick a session, copy, and the library opens
+- [ ] Simple New Ingest: choose a card, untick a session and copy. The result screen appears, and "Choose the Best Clips" opens the project
+- [ ] "Copy Another Card" starts with nothing chosen from the last card
+- [ ] Stop a Simple copy: the result says it is not finished, and the project can be continued
+- [ ] Close the window during a Simple copy: the project opens when the copy ends
+- [ ] Home, New Ingest, library and Settings are readable in light and in dark
 - [ ] Review: Reject / Maybe / Keep moves to the next unrated clip; space plays and pauses; number keys rate
 - [ ] Suggested Ratings: compare with 10-20 clips you know are good, shaky or soft, and note where it is wrong
 - [ ] A tripod shot and a smooth pan score as steady; handheld walking does not

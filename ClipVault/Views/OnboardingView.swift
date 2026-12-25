@@ -23,7 +23,7 @@ struct OnboardingView: View {
     Page(
       systemImage: "sdcard",
       title: "Ingest safely",
-      message: "Click New Ingest and pick a card or folder. Sony PRIVATE/M4ROOT/CLIP and Canon DCIM layouts are detected automatically. Files stream to your destination in chunks, with pause, resume, and cancel — and canceled ingests always reopen."
+      message: "Click Copy a Card and pick a card or folder. Sony PRIVATE/M4ROOT/CLIP and Canon DCIM layouts are detected automatically. Files stream to your destination in chunks, with pause, resume, and cancel — and canceled ingests always reopen."
     ),
     Page(
       systemImage: "checkmark.seal",
@@ -44,19 +44,23 @@ struct OnboardingView: View {
 
   var body: some View {
     VStack(spacing: 24) {
-      Image(systemName: pages[pageIndex].systemImage)
-        .font(.system(size: 56, weight: .medium))
-        .symbolRenderingMode(.hierarchical)
-        .foregroundStyle(.tint)
-        .frame(height: 72)
+      if pageIndex == 0 {
+        LogoMarkView(size: 84)
+      } else {
+        Image(systemName: pages[pageIndex].systemImage)
+          .font(.system(size: 56, weight: .medium))
+          .foregroundStyle(Color.brandText)
+          .frame(height: 84)
+      }
 
       Text(pages[pageIndex].title)
-        .font(.title.bold())
+        .font(.brand(28))
+        .foregroundStyle(Color.brandInk)
         .multilineTextAlignment(.center)
 
       Text(pages[pageIndex].message)
         .font(.body)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.brandMuted)
         .multilineTextAlignment(.center)
         .frame(maxWidth: 440)
         .frame(minHeight: 130, alignment: .top)
@@ -64,7 +68,7 @@ struct OnboardingView: View {
       HStack(spacing: 8) {
         ForEach(pages.indices, id: \.self) { index in
           Circle()
-            .fill(index == pageIndex ? Color.accentColor : Color.secondary.opacity(0.3))
+            .fill(index == pageIndex ? Color.brandText : Color.secondary.opacity(0.3))
             .frame(width: 8, height: 8)
         }
       }
@@ -75,19 +79,22 @@ struct OnboardingView: View {
           .foregroundStyle(.secondary)
         Spacer()
         if pageIndex > 0 {
-          Button("Back") { pageIndex -= 1 }
+          Button("Back") { pageIndex -= 1 }.buttonStyle(.brandSecondary)
         }
         if pageIndex < pages.count - 1 {
           Button("Continue") { pageIndex += 1 }
+            .buttonStyle(.brand)
             .keyboardShortcut(.defaultAction)
         } else {
           Button("Get Started") { finish() }
+            .buttonStyle(.brand)
             .keyboardShortcut(.defaultAction)
         }
       }
       .frame(maxWidth: 440)
     }
     .padding(40)
-    .frame(width: 560, height: 480)
+    .frame(width: 560, height: 500)
+    .background(Color.brandPage)
   }
 }

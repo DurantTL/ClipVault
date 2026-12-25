@@ -32,6 +32,21 @@ struct RecentProjectSummary: Identifiable {
     summaries = Self.loadSummaries(for: paths)
   }
 
+  /// For showing known projects without reading them from disk.
+  init(summaries: [RecentProjectSummary]) {
+    recentProjects = UserDefaults.standard.stringArray(forKey: "recentProjects") ?? []
+    self.summaries = summaries
+  }
+
+  /// Picks up a project copied in the ingest window without rereading every
+  /// project each time a window comes forward.
+  func refreshIfChanged() {
+    let paths = UserDefaults.standard.stringArray(forKey: "recentProjects") ?? []
+    guard paths != recentProjects else { return }
+    recentProjects = paths
+    refreshSummaries()
+  }
+
   /// Builds the recent-project summaries. Bookmarks are resolved without
   /// mounting so a project on a disconnected network drive is shown as
   /// unavailable instead of stalling the Home screen while macOS tries to

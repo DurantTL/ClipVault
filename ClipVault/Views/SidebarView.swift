@@ -77,6 +77,8 @@ struct SidebarView: View {
     }
     .navigationTitle(vm.project.name)
     .listStyle(.sidebar)
+    .scrollContentBackground(.hidden)
+    .background(Color.brandPage)
     .alert(
       "Rename Folder",
       isPresented: Binding(

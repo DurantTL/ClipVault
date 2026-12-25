@@ -6,6 +6,8 @@ struct NewIngestView: View {
   @Environment(\.dismiss) var dismiss
   @AppStorage(ViewMode.storageKey) private var viewModeRaw = ViewMode.simple.rawValue
   @StateObject var vm = NewIngestViewModel()
+  /// Set when a Simple copy ends, so its result is shown before moving on.
+  @State private var finished: ClipVaultProject?
   @StateObject private var preflight = PreflightMediaCheckViewModel()
   let openProject: (ClipVaultProject) -> Void
   var onClose: (() -> Void)? = nil
@@ -13,16 +15,17 @@ struct NewIngestView: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack {
-        Text("New Ingest").font(.headline)
+        Text("Copy a card").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.brandInk)
         Spacer()
-        ViewModePicker()
+        if finished == nil { ViewModePicker() }
       }
-      .padding(.horizontal, 18)
-      .padding(.vertical, 10)
-      Divider()
-      if viewModeRaw != ViewMode.full.rawValue {
+      .padding(.horizontal, 24)
+      .frame(height: 58)
+      Divider().overlay(Color.brandLine)
+      if isSimple || finished != nil {
         SimpleIngestView(
-          vm: vm, canStart: canStart, start: startIngest, close: cancelAndClose, warnings: { simpleWarnings })
+          vm: vm, canStart: canStart, finished: finished, start: startIngest, close: cancelAndClose,
+          openFinished: openFinished, copyAnother: copyAnother, warnings: { simpleWarnings })
       } else {
         HStack(spacing: 0) {
           sourceSidebar
@@ -34,7 +37,7 @@ struct NewIngestView: View {
       }
     }
     .frame(minWidth: 1150, idealWidth: 1250, minHeight: 740, idealHeight: 820)
-    .background(Color(nsColor: .windowBackgroundColor))
+    .background(Color.brandPage)
     .onAppear {
       vm.refreshSources()
       vm.refreshBackupIssues(settings: settings)
@@ -54,9 +57,11 @@ struct NewIngestView: View {
     }
   }
 
+  private var isSimple: Bool { viewModeRaw != ViewMode.full.rawValue }
+
   private var sourceSidebar: some View {
     VStack(alignment: .leading, spacing: 12) {
-      AppHeaderView(subtitle: "Session-based ingest", logoSize: 48)
+      AppHeaderView(subtitle: "Copy and verify", logoSize: 48)
       HStack {
         Text("Sources")
           .font(.title3.bold())
@@ -74,7 +79,7 @@ struct NewIngestView: View {
         }
       }
       Button("Add Source", systemImage: "plus") { vm.chooseSource(settings: settings) }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.brandSecondary)
       Text(vm.sourceURL?.path ?? "No source selected")
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -123,7 +128,8 @@ struct NewIngestView: View {
     VStack(alignment: .leading, spacing: 14) {
       VStack(alignment: .leading, spacing: 10) {
         Text("Detected Sessions")
-          .font(.title2.bold())
+          .font(.brand(26))
+          .foregroundStyle(Color.brandInk)
           .lineLimit(1)
         Text("Grouped by recording day and 90-minute gaps before copying starts.")
           .font(.subheadline)
@@ -215,7 +221,8 @@ struct NewIngestView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         Text("Ingest Setup")
-          .font(.title3.bold())
+          .font(.brand(20))
+          .foregroundStyle(Color.brandInk)
         TextField("Project Name", text: $vm.projectName)
           .textFieldStyle(.roundedBorder)
         TextField("Shoot/Subfolder Name (optional)", text: $vm.shootName)
@@ -288,7 +295,7 @@ struct NewIngestView: View {
             : "Faster, but only file sizes are compared. A damaged copy of the right size will not be noticed."
         )
         .font(.caption)
-        .foregroundStyle(settings.usesFullChecksums ? Color.secondary : Color.orange)
+        .foregroundStyle(settings.usesFullChecksums ? Color.secondary : Color.brandWarning)
         Picker("Thumbnail Quality", selection: $settings.thumbnailQualityRaw) {
           ForEach(ThumbnailQuality.allCases) {
             Text($0.rawValue.capitalized).tag($0.rawValue)
@@ -329,10 +336,13 @@ struct NewIngestView: View {
         ingestWarnings
         statusArea
         Spacer(minLength: 8)
-        Button("Start Ingest", action: startIngest)
-          .buttonStyle(.borderedProminent)
-          .disabled(!canStart)
-        Button("Cancel", action: cancelAndClose)
+        HStack(spacing: 10) {
+          Button("Start Ingest", action: startIngest)
+            .buttonStyle(.brand)
+            .disabled(!canStart)
+          Button("Cancel", action: cancelAndClose)
+            .buttonStyle(.brandSecondary)
+        }
       }
       .padding(20)
     }
@@ -354,11 +364,26 @@ struct NewIngestView: View {
 
   private func startIngest() {
     Task {
-      if let project = await vm.start(settings: settings) {
+      guard let project = await vm.start(settings: settings) else { return }
+      // With the window closed there is nowhere to show the result.
+      if isSimple, NewIngestWindowManager.shared.isOpen {
+        finished = project
+      } else {
         openProject(project)
         closeIngestWindow()
       }
     }
+  }
+
+  private func openFinished() {
+    if let finished { openProject(finished) }
+    closeIngestWindow()
+  }
+
+  /// A new window, so nothing chosen for the last card carries over.
+  private func copyAnother() {
+    closeIngestWindow()
+    NewIngestWindowManager.shared.open(settings: settings, openProject: openProject)
   }
 
   private func cancelAndClose() {
@@ -378,7 +403,7 @@ struct NewIngestView: View {
       )
       .font(.caption)
       .foregroundStyle(
-        vm.destinationCapacityStatus == .insufficient ? Color.red : Color.orange
+        vm.destinationCapacityStatus == .insufficient ? Color.red : Color.brandWarning
       )
     }
     if let conflict = vm.destinationConflictError {
@@ -394,7 +419,7 @@ struct NewIngestView: View {
     ForEach(vm.backupWarnings, id: \.self) { warning in
       Label(warning, systemImage: "exclamationmark.triangle.fill")
         .font(.caption)
-        .foregroundStyle(Color.orange)
+        .foregroundStyle(Color.brandWarning)
     }
     if skippedReviewCount > 0 {
       Label(
@@ -402,7 +427,7 @@ struct NewIngestView: View {
         systemImage: "exclamationmark.triangle.fill"
       )
       .font(.caption)
-      .foregroundStyle(Color.orange)
+      .foregroundStyle(Color.brandWarning)
     }
   }
 
@@ -500,7 +525,7 @@ struct NewIngestView: View {
       }
     }
     if let summary = vm.canceledSummary {
-      Text(summary).foregroundStyle(.orange)
+      Text(summary).foregroundStyle(Color.brandWarning)
     }
   }
 }

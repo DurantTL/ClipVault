@@ -21,48 +21,12 @@ struct LibraryView: View {
   @State private var aliasFolderName = ""
 
   var body: some View {
-    HSplitView {
-      if !isSimple {
-        SidebarView(vm: viewModel, newFolder: $newFolder)
-          .frame(minWidth: 200, idealWidth: 220, maxWidth: 260)
-      }
-      VStack(spacing: 0) {
-        if let operationError = viewModel.operationError {
-          operationErrorBanner(operationError)
-        }
-        if viewModel.project.ingestStatus != .complete {
-          partialBanner
-        } else if viewModel.backupsNeedingRetry > 0 || viewModel.isRetryingBackups {
-          backupBanner
-        }
-        if let message = viewModel.leftoverWarning {
-          leftoverBanner(message)
-        }
-        if let progress = viewModel.exportProgress {
-          exportBanner(progress)
-        }
-        if let summary = viewModel.exportSummary {
-          exportSummaryBanner(summary)
-        }
-        if let summary = viewModel.aliasSummary {
-          aliasSummaryBanner(summary)
-        }
-        findBar
-        if isSimple || showsViewer {
-          ReviewView(vm: viewModel, isSimple: isSimple)
-            .background(KeyboardShortcutCatcher { _ in false }.frame(width: 0, height: 0))
-            .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-          ClipGridView(vm: viewModel)
-            .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
-        }
-      }
-      .frame(minWidth: 650, maxWidth: .infinity)
-      if !isSimple, viewModel.inspectorVisible {
-        ClipInspectorView(clip: viewModel.selectedClip, vm: viewModel)
-          .frame(minWidth: 300, idealWidth: 340, maxWidth: 390)
-      }
+    VStack(spacing: 0) {
+      header
+      Divider().overlay(Color.brandLine)
+      content
     }
+    .background(Color.brandPage)
     .toolbar {
       if isSimple { simpleToolbar } else { libraryToolbar }
     }
@@ -109,6 +73,50 @@ struct LibraryView: View {
       viewModel: viewModel, showingPreview: $showingPreview, playsInWindow: isSimple || showsViewer))
   }
 
+  private var content: some View {
+    HSplitView {
+      if !isSimple {
+        SidebarView(vm: viewModel, newFolder: $newFolder)
+          .frame(minWidth: 200, idealWidth: 220, maxWidth: 260)
+      }
+      VStack(spacing: 0) {
+        if let operationError = viewModel.operationError {
+          operationErrorBanner(operationError)
+        }
+        if viewModel.project.ingestStatus != .complete {
+          partialBanner
+        } else if viewModel.backupsNeedingRetry > 0 || viewModel.isRetryingBackups {
+          backupBanner
+        }
+        if let message = viewModel.leftoverWarning {
+          leftoverBanner(message)
+        }
+        if let progress = viewModel.exportProgress {
+          exportBanner(progress)
+        }
+        if let summary = viewModel.exportSummary {
+          exportSummaryBanner(summary)
+        }
+        if let summary = viewModel.aliasSummary {
+          aliasSummaryBanner(summary)
+        }
+        if isSimple || showsViewer {
+          ReviewView(vm: viewModel, isSimple: isSimple)
+            .background(KeyboardShortcutCatcher { _ in false }.frame(width: 0, height: 0))
+            .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+          ClipGridView(vm: viewModel)
+            .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
+        }
+      }
+      .frame(minWidth: 650, maxWidth: .infinity)
+      if !isSimple, viewModel.inspectorVisible {
+        ClipInspectorView(clip: viewModel.selectedClip, vm: viewModel)
+          .frame(minWidth: 300, idealWidth: 340, maxWidth: 390)
+      }
+    }
+  }
+
   private var isSimple: Bool { viewModeRaw != ViewMode.full.rawValue }
 
   /// Simple view has no filter controls, so it must not hide clips behind one.
@@ -117,14 +125,23 @@ struct LibraryView: View {
     viewModel.clearMultiSelection()
   }
 
-  private var findBar: some View {
+  private var header: some View {
     HStack(spacing: 12) {
-      LibrarySearchField(vm: viewModel).frame(maxWidth: 460)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(viewModel.project.name).font(.system(size: 17, weight: .bold)).lineLimit(1)
+        Text(viewModel.project.createdAt.formatted(date: .complete, time: .omitted))
+          .font(.callout)
+          .foregroundStyle(Color.brandMuted)
+          .lineLimit(1)
+      }
+      .foregroundStyle(Color.brandInk)
+      .frame(minWidth: 130, alignment: .leading)
+      LibrarySearchField(vm: viewModel).frame(minWidth: 160, maxWidth: 380)
       if viewModel.isAnalyzing {
         ProgressView().controlSize(.small)
         Text("Checking clips…").font(.callout).foregroundStyle(.secondary)
       }
-      Spacer()
+      Spacer(minLength: 0)
       if !isSimple {
         Picker("Layout", selection: $showsViewer) {
           Label("Grid", systemImage: "square.grid.2x2").tag(false)
@@ -134,11 +151,16 @@ struct LibraryView: View {
         .labelsHidden()
         .fixedSize()
       }
-      Button("Similar Takes", systemImage: "rectangle.stack") { showingTakes = true }
-      Button("Suggested Ratings", systemImage: "star.leadinghalf.filled") { showingSuggestions = true }
+      Group {
+        Button("Similar Takes") { showingTakes = true }
+        Button("Suggested Ratings") { showingSuggestions = true }
+      }
+      .buttonStyle(.brandSecondary)
+      .fixedSize()
+      ViewModePicker()
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 8)
+    .padding(.horizontal, isSimple ? 32 : 18)
+    .padding(.vertical, 11)
   }
 
   @ToolbarContentBuilder
@@ -152,7 +174,6 @@ struct LibraryView: View {
       }
     }
     ToolbarItemGroup {
-      ViewModePicker()
       Button("Export Keeps…") { viewModel.copyToEditFolder(.keeps) }
         .disabled(viewModel.exportProgress != nil)
     }
@@ -161,7 +182,6 @@ struct LibraryView: View {
   @ToolbarContentBuilder
   private var libraryToolbar: some ToolbarContent {
       ToolbarItemGroup {
-        ViewModePicker()
         Button { showingAssistants = true } label: {
           Label("AI and Assistants", systemImage: "sparkles")
         }
@@ -310,14 +330,14 @@ struct LibraryView: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 8)
-    .background(Color.blue.opacity(0.10))
+    .background(Color.brandPale)
   }
 
   private func exportSummaryBanner(_ summary: ClipExportSummary) -> some View {
     HStack(spacing: 12) {
       Label(summary.message, systemImage: summary.failedCount == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
         .font(.caption)
-        .foregroundStyle(summary.failedCount == 0 ? Color.green : Color.orange)
+        .foregroundStyle(summary.failedCount == 0 ? Color.green : Color.brandWarning)
         .lineLimit(2)
       Spacer()
       Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([summary.destination]) }
@@ -332,7 +352,7 @@ struct LibraryView: View {
     HStack(spacing: 12) {
       Label(message, systemImage: "sdcard")
         .font(.caption)
-        .foregroundStyle(.orange)
+        .foregroundStyle(Color.brandWarning)
         .lineLimit(3)
       Spacer()
       Button("Dismiss") { viewModel.acknowledgeLeftovers() }
@@ -346,7 +366,7 @@ struct LibraryView: View {
     HStack(spacing: 12) {
       Label(summary.message, systemImage: summary.failedCount == 0 ? "link.circle.fill" : "exclamationmark.triangle.fill")
         .font(.caption)
-        .foregroundStyle(summary.failedCount == 0 ? Color.accentColor : Color.orange)
+        .foregroundStyle(summary.failedCount == 0 ? Color.brandText : Color.brandWarning)
         .lineLimit(2)
       Spacer()
       Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([summary.aliasesFolder]) }
@@ -354,7 +374,7 @@ struct LibraryView: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 8)
-    .background(Color.accentColor.opacity(0.10))
+    .background(Color.brandPale)
   }
 
   private func operationErrorBanner(_ message: String) -> some View {
@@ -382,7 +402,7 @@ struct LibraryView: View {
         "\(viewModel.backupsNeedingRetry) file\(viewModel.backupsNeedingRetry == 1 ? "" : "s") missing a verified backup copy.",
         systemImage: "exclamationmark.triangle.fill"
       )
-      .foregroundStyle(.orange)
+      .foregroundStyle(Color.brandWarning)
       Spacer()
       if viewModel.isRetryingBackups { copyStatus }
       Button("Retry Backups") { viewModel.retryBackups() }
@@ -424,7 +444,7 @@ struct LibraryView: View {
         partialMessage,
         systemImage: "exclamationmark.triangle.fill"
       )
-      .foregroundStyle(.orange)
+      .foregroundStyle(Color.brandWarning)
       Spacer()
       if viewModel.isResumingIngest { copyStatus }
       Button("Resume Ingest") { viewModel.resumeIngest() }

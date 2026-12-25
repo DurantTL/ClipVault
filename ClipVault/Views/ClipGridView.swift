@@ -68,7 +68,7 @@ struct ClipGridView: View {
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 6)
-    .background(Color.accentColor.opacity(0.12))
+    .background(Color.brandPale)
   }
 
   private func handleTap(on clip: Clip) {
@@ -137,13 +137,13 @@ struct KeyboardLegend: View {
       Text("Esc Close/Clear")
       if autoAdvance {
         Label("Auto-advance: On", systemImage: "forward.fill")
-          .foregroundStyle(.blue)
+          .foregroundStyle(Color.brandText)
       }
     }
     .font(.caption)
     .foregroundStyle(.secondary)
     .padding(8)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(.thinMaterial)
+    .background(Color.brandPage)
   }
 }
