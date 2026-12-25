@@ -19,7 +19,7 @@ struct HomeView: View {
               .font(.title3)
               .foregroundStyle(Color.brandMuted)
           }
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 380), spacing: 20)], alignment: .leading, spacing: 20) {
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 380), spacing: 20, alignment: .top)], alignment: .leading, spacing: 20) {
             ForEach(vm.summaries) { summary in
               ProjectCard(
                 summary: summary,
@@ -44,6 +44,7 @@ struct HomeView: View {
         .frame(height: 210)
         .padding(.vertical, 34)
         .frame(width: 300)
+        .frame(maxHeight: .infinity)
         .background(CameraCardArt.Phase.ready.backdrop)
       VStack(alignment: .leading, spacing: 18) {
         HStack(spacing: 10) {

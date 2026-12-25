@@ -43,6 +43,7 @@ struct SuggestedRatingsView: View {
       priorities
     }
     .frame(minWidth: 960, idealWidth: 1080, minHeight: 620, idealHeight: 720)
+    .buttonStyle(.brandSecondary)
     .background(Color.brandPage)
     .onAppear {
       clipIDs = vm.project.clips.filter {
@@ -105,7 +106,7 @@ struct SuggestedRatingsView: View {
           .font(.callout)
           .foregroundStyle(.secondary)
         if let problem = clip.soundProblem {
-          Label("Sound: \(problem)", systemImage: "speaker.slash").font(.callout).foregroundStyle(.orange)
+          Label("Sound: \(problem)", systemImage: "speaker.slash").font(.callout).foregroundStyle(Color.brandWarning)
         }
         if let best = suggestion.bestPart, let text = suggestion.bestPartText {
           Button(text, systemImage: "play.fill") {
@@ -136,8 +137,8 @@ struct SuggestedRatingsView: View {
       }
     }
     .padding(12)
-    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-    .overlay(RoundedRectangle(cornerRadius: 14).stroke(.quaternary))
+    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: 14))
+    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.brandLine))
   }
 
   private func starButtons(_ clip: Clip, stars: Int, locked: Bool) -> some View {

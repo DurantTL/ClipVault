@@ -83,7 +83,7 @@ struct ReviewView: View {
           .font(isSimple ? .title3 : .body)
           .foregroundStyle(Color.brandMuted)
         if let problem = clip.soundProblem {
-          Label("Sound: \(problem)", systemImage: "speaker.slash").foregroundStyle(.orange)
+          Label("Sound: \(problem)", systemImage: "speaker.slash").foregroundStyle(Color.brandWarning)
         }
       }
       decisions
@@ -126,6 +126,7 @@ struct ReviewView: View {
         if let message = player.errorMessage ?? (vm.canPreview(clip) ? nil : vm.previewFailureMessage(for: clip)) {
           ContentUnavailableView("Could not preview this clip.", systemImage: "video.slash", description: Text(message))
             .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
           AVPlayerViewRepresented(player: player.player)
             .clipShape(RoundedRectangle(cornerRadius: 14))
@@ -134,6 +135,7 @@ struct ReviewView: View {
       } else {
         ContentUnavailableView("No clip to show", systemImage: "film", description: Text("Clear the search or filter to see more clips."))
           .foregroundStyle(.white)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
     .frame(minHeight: 260, maxHeight: .infinity)

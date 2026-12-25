@@ -337,7 +337,7 @@ struct LibraryView: View {
     HStack(spacing: 12) {
       Label(summary.message, systemImage: summary.failedCount == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
         .font(.caption)
-        .foregroundStyle(summary.failedCount == 0 ? Color.green : Color.orange)
+        .foregroundStyle(summary.failedCount == 0 ? Color.green : Color.brandWarning)
         .lineLimit(2)
       Spacer()
       Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([summary.destination]) }
@@ -352,7 +352,7 @@ struct LibraryView: View {
     HStack(spacing: 12) {
       Label(message, systemImage: "sdcard")
         .font(.caption)
-        .foregroundStyle(.orange)
+        .foregroundStyle(Color.brandWarning)
         .lineLimit(3)
       Spacer()
       Button("Dismiss") { viewModel.acknowledgeLeftovers() }
@@ -366,7 +366,7 @@ struct LibraryView: View {
     HStack(spacing: 12) {
       Label(summary.message, systemImage: summary.failedCount == 0 ? "link.circle.fill" : "exclamationmark.triangle.fill")
         .font(.caption)
-        .foregroundStyle(summary.failedCount == 0 ? Color.brandText : Color.orange)
+        .foregroundStyle(summary.failedCount == 0 ? Color.brandText : Color.brandWarning)
         .lineLimit(2)
       Spacer()
       Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([summary.aliasesFolder]) }
@@ -402,7 +402,7 @@ struct LibraryView: View {
         "\(viewModel.backupsNeedingRetry) file\(viewModel.backupsNeedingRetry == 1 ? "" : "s") missing a verified backup copy.",
         systemImage: "exclamationmark.triangle.fill"
       )
-      .foregroundStyle(.orange)
+      .foregroundStyle(Color.brandWarning)
       Spacer()
       if viewModel.isRetryingBackups { copyStatus }
       Button("Retry Backups") { viewModel.retryBackups() }
@@ -444,7 +444,7 @@ struct LibraryView: View {
         partialMessage,
         systemImage: "exclamationmark.triangle.fill"
       )
-      .foregroundStyle(.orange)
+      .foregroundStyle(Color.brandWarning)
       Spacer()
       if viewModel.isResumingIngest { copyStatus }
       Button("Resume Ingest") { viewModel.resumeIngest() }

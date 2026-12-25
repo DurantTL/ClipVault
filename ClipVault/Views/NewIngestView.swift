@@ -295,7 +295,7 @@ struct NewIngestView: View {
             : "Faster, but only file sizes are compared. A damaged copy of the right size will not be noticed."
         )
         .font(.caption)
-        .foregroundStyle(settings.usesFullChecksums ? Color.secondary : Color.orange)
+        .foregroundStyle(settings.usesFullChecksums ? Color.secondary : Color.brandWarning)
         Picker("Thumbnail Quality", selection: $settings.thumbnailQualityRaw) {
           ForEach(ThumbnailQuality.allCases) {
             Text($0.rawValue.capitalized).tag($0.rawValue)
@@ -403,7 +403,7 @@ struct NewIngestView: View {
       )
       .font(.caption)
       .foregroundStyle(
-        vm.destinationCapacityStatus == .insufficient ? Color.red : Color.orange
+        vm.destinationCapacityStatus == .insufficient ? Color.red : Color.brandWarning
       )
     }
     if let conflict = vm.destinationConflictError {
@@ -419,7 +419,7 @@ struct NewIngestView: View {
     ForEach(vm.backupWarnings, id: \.self) { warning in
       Label(warning, systemImage: "exclamationmark.triangle.fill")
         .font(.caption)
-        .foregroundStyle(Color.orange)
+        .foregroundStyle(Color.brandWarning)
     }
     if skippedReviewCount > 0 {
       Label(
@@ -427,7 +427,7 @@ struct NewIngestView: View {
         systemImage: "exclamationmark.triangle.fill"
       )
       .font(.caption)
-      .foregroundStyle(Color.orange)
+      .foregroundStyle(Color.brandWarning)
     }
   }
 
@@ -525,7 +525,7 @@ struct NewIngestView: View {
       }
     }
     if let summary = vm.canceledSummary {
-      Text(summary).foregroundStyle(.orange)
+      Text(summary).foregroundStyle(Color.brandWarning)
     }
   }
 }

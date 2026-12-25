@@ -26,6 +26,7 @@ struct AssistantsView: View {
       }
     }
     .frame(minWidth: 940, idealWidth: 1020, minHeight: 600, idealHeight: 680)
+    .buttonStyle(.brandSecondary)
     .background(Color.brandPage)
   }
 

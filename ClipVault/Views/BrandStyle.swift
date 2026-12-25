@@ -115,6 +115,8 @@ struct LogoMarkView: View {
       .resizable()
       .interpolation(.high)
       .frame(width: size, height: size)
+      // The icon file has white corners, which show on a dark page.
+      .clipShape(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
       .accessibilityLabel("\(AppBrand.appName) logo")
   }
 }
@@ -199,8 +201,8 @@ struct CameraCardArt: View {
       line([(66, 202), (142, 202)], soft, 9)
       context.fill(Path(ellipseIn: CGRect(x: 62, y: 234, width: 24, height: 24)), with: .color(Color(hexValue: 0x0B6E6A)))
     case .copying:
-      line([(100, 160), (100, 232)], phase.shell, 22)
-      line([(154, 160), (154, 232)], phase.shell, 22)
+      line([(127, 150), (127, 238)], phase.shell, 22)
+      line([(91, 204), (127, 240), (163, 204)], phase.shell, 22)
     case .done:
       line([(82, 198), (116, 232), (176, 162)], phase.shell, 22)
     case .attention:

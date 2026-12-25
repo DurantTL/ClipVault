@@ -49,7 +49,8 @@ struct SessionCard: View {
             systemImage: expanded ? "chevron.up" : "chevron.down"
           )
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.brandText)
       }
       .contentShape(Rectangle())
       .onTapGesture { onToggleSession() }

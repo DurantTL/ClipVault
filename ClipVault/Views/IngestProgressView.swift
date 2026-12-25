@@ -18,7 +18,7 @@ struct IngestProgressView: View {
         .foregroundStyle(.secondary)
       Text("Keep the SD card and destination drive connected until ingest finishes.")
         .font(.caption.bold())
-        .foregroundStyle(.orange)
+        .foregroundStyle(Color.brandWarning)
     }
   }
 

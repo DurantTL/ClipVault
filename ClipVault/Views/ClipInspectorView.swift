@@ -51,7 +51,7 @@ struct ClipInspectorView: View {
       .padding()
     }
     .frame(minWidth: 320)
-    .background(Color(nsColor: .windowBackgroundColor))
+    .background(Color.brandPage)
   }
 
   @ViewBuilder private func metadataSections(_ clip: Clip) -> some View {

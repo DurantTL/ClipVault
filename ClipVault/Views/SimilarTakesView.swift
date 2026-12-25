@@ -33,6 +33,7 @@ struct SimilarTakesView: View {
       }
     }
     .frame(minWidth: 1000, idealWidth: 1120, minHeight: 660, idealHeight: 760)
+    .buttonStyle(.brandSecondary)
     .background(Color.brandPage)
     .onDisappear { player.stop() }
     .onChange(of: selected?.id) { play(nil) }
@@ -175,7 +176,7 @@ struct SimilarTakesView: View {
         Text(suggestion.reason).font(.callout).fixedSize(horizontal: false, vertical: true)
       }
       if let problem = take.soundProblem {
-        Label(problem, systemImage: "speaker.slash").font(.callout).foregroundStyle(.orange)
+        Label(problem, systemImage: "speaker.slash").font(.callout).foregroundStyle(Color.brandWarning)
       }
       HStack {
         Button("Keep") { vm.applyRatings([take.id: max(4, take.rating)]) }
@@ -187,7 +188,8 @@ struct SimilarTakesView: View {
     }
     .frame(width: 200, alignment: .leading)
     .padding(10)
-    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: 12))
+    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.brandLine))
   }
 
   private func clip(_ id: UUID) -> Clip? { vm.project.clips.first { $0.id == id } }
