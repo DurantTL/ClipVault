@@ -77,6 +77,7 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] Best Clips: the list makes sense for footage you know, similar takes appear once, and Keep, Keep All, Undo and Not This One work
 - [ ] Right panel in Full: problems are listed first, and folded cards stay folded when you select another clip or reopen the app
 - [ ] Camera shake: a stand with people walking past is Steady, handheld sway is not, and "Shaky: ..." and "Steadiest: ..." or "Least shaky: ..." in the right panel point at the right places
+- [ ] A wide shot of a full room says "Group shot" beside Faces, with no warning
 - [ ] Check All Clips checks every clip in the project, not only the selected one, and the right panel counts along. With the drive unplugged it says the files were not found
 - [ ] Suggested Ratings: compare with 10-20 clips you know are good, shaky or soft, and note where it is wrong
 - [ ] A tripod shot and a smooth pan score as steady; handheld walking does not

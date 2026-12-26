@@ -200,7 +200,7 @@ Analysis runs offline with Apple APIs on **copied destination files only**, stor
 Detected properties populate inspector fields and smart folders:
 
 - **Focus** — Possibly Out of Focus
-- **Faces** — Faces, Group Shots, Close Faces, Low Face Visibility
+- **Faces** — Faces, Group Shots, Close Faces, Small Faces
 - **Stability** — Possibly Shaky, Stable Clips, High Motion
 - **Exposure** — Dark Clips, Bright Clips, Low Contrast, Balanced Exposure
 - **Rule-based tags** — 4K, 60p, Has Audio, No Audio, Short Clip, Long Clip, Large File, Sony
