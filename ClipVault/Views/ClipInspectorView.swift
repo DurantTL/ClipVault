@@ -314,6 +314,12 @@ private struct FindingRow: View {
           .foregroundStyle(Color.brandWarning)
           .padding(.leading, 26)
       }
+      if let detail = finding.goodDetail {
+        Text(detail)
+          .font(.caption)
+          .foregroundStyle(Color.brandText)
+          .padding(.leading, 26)
+      }
     }
     .font(.callout)
     .foregroundStyle(color)

@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- The right panel lists the steadiest parts of a clip beside the shaky ones. A clip that is
+  shaky throughout shows its least shaky parts.
 - Best Clips: a ranked short list of the best filmed clips, with reasons, one from each
   group of similar takes. Clips you rejected are left out, and nothing is rated until
   you choose.

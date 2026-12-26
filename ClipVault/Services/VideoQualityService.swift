@@ -348,42 +348,72 @@ extension Clip {
       bestPart: bestPart(priorities: priorities, typicalBrightness: typicalBrightness), findings: findings)
   }
 
-  /// Where the camera shakes, joined up when parts follow each other. Empty when
-  /// the whole clip is shaky, since there is then no part to point at.
-  var shakyParts: [ClosedRange<Double>] {
+  private static let shakyLimit = 35.0
+
+  /// Sections that pass the test, joined up when they follow each other. Empty
+  /// when that is the whole clip, since there is then no part to point at.
+  private func parts(where passes: (VideoSection) -> Bool) -> [ClosedRange<Double>] {
     var result: [ClosedRange<Double>] = []
     var joins = false
     for section in sections {
-      let shaky = (section.steadiness ?? 100) < 35
-      if shaky, joins, let last = result.popLast() {
+      let included = passes(section)
+      if included, joins, let last = result.popLast() {
         result.append(last.lowerBound...section.end)
-      } else if shaky {
+      } else if included {
         result.append(section.start...section.end)
       }
-      joins = shaky
+      joins = included
     }
     if result.count == 1, let only = result.first, only.lowerBound == sections.first?.start,
       only.upperBound == sections.last?.end { return [] }
     return result
   }
 
+  /// Where the camera shakes.
+  var shakyParts: [ClosedRange<Double>] {
+    parts { ($0.steadiness ?? 100) < Self.shakyLimit }
+  }
+
+  /// Where the camera is steadiest, even in a clip that is shaky throughout.
+  /// Empty when all of the clip is steady or all of it is about the same.
+  var steadiestParts: [ClosedRange<Double>] {
+    let scores = sections.compactMap(\.steadiness)
+    guard let best = scores.max(), let worst = scores.min(), worst < 70 else { return [] }
+    // A part listed as shaky is not also listed here, unless everything is shaky.
+    let least = best < Self.shakyLimit ? best - 15 : max(Self.shakyLimit, best - 15)
+    return parts { ($0.steadiness ?? -1) >= max(0, least) }
+  }
+
   private var cameraFinding: ClipFinding {
     var finding = ClipFinding.judged(
       "Camera", icon: "video", score: steadinessScore, good: "Steady", fair: "Some movement", problem: "Shaky")
-    let parts = shakyParts
-    guard !parts.isEmpty else { return finding }
+    let shaky = shakyParts
+    if !shaky.isEmpty { finding.detail = "Shaky: \(times(shaky))" }
+    let steadiest = steadiestParts
+    if !steadiest.isEmpty {
+      let isSteady = (sections.compactMap(\.steadiness).max() ?? 0) >= 70
+      finding.goodDetail = "\(isSteady ? "Steadiest" : "Least shaky"): \(times(steadiest))"
+    }
+    return finding
+  }
+
+  /// The three longest parts, in the order they come in the clip.
+  private func times(_ parts: [ClosedRange<Double>]) -> String {
     // In a long clip only the middle of each part is looked at, so one part on
     // its own is given as a spot and not as a whole minute.
     let single = (sections.first.map { $0.end - $0.start } ?? 0) + 0.5
-    var text = parts.prefix(3).map { part in
+    let shown = parts
+      .sorted { ($0.upperBound - $0.lowerBound, $1.lowerBound) > ($1.upperBound - $1.lowerBound, $0.lowerBound) }
+      .prefix(3)
+      .sorted { $0.lowerBound < $1.lowerBound }
+    var text = shown.map { part in
       let length = part.upperBound - part.lowerBound
       return length > 10 && length <= single
         ? "near \(ClipSuggestion.clock(part.lowerBound + length / 2))"
         : "\(ClipSuggestion.clock(part.lowerBound)) to \(ClipSuggestion.clock(part.upperBound))"
     }.joined(separator: ", ")
     if parts.count > 3 { text += " and \(parts.count - 3) more" }
-    finding.detail = "Shaky: \(text)"
-    return finding
+    return text
   }
 
   /// The longest run of good parts. Nil for short clips, for clips that are

@@ -202,8 +202,27 @@ final class VideoQualityTests: XCTestCase {
     XCTAssertEqual(clip.shakyParts, [10...30])
     let camera = try XCTUnwrap(clip.suggestion()?.findings.first { $0.title == "Camera" })
     XCTAssertEqual(camera.detail, "Shaky: 0:10 to 0:30")
+    XCTAssertEqual(camera.goodDetail, "Steadiest: 0:00 to 0:10, 0:30 to 0:50")
     clip.sections = [section(0, steady: 5), section(1, steady: 5)]
     XCTAssertEqual(clip.shakyParts, [], "Nothing to point at when all of it shakes")
+    XCTAssertEqual(clip.steadiestParts, [])
+  }
+
+  func testLeastShakyPartsAreNamedInAShakyClip() throws {
+    func camera(_ steadiness: [Double]) throws -> ClipFinding {
+      let clip = analyzed("A.MP4", steadiness.enumerated().map { section($0.offset, steady: $0.element) })
+      return try XCTUnwrap(clip.suggestion()?.findings.first { $0.title == "Camera" })
+    }
+    let shaky = try camera([5, 30, 28, 4])
+    XCTAssertNil(shaky.detail, "All of it shakes")
+    XCTAssertEqual(shaky.goodDetail, "Least shaky: 0:10 to 0:30")
+    let mixed = try camera([40, 30, 45, 10])
+    XCTAssertEqual(mixed.detail, "Shaky: 0:10 to 0:20, 0:30 to 0:40")
+    XCTAssertEqual(mixed.goodDetail, "Least shaky: 0:00 to 0:10, 0:20 to 0:30", "No part is in both lists")
+    XCTAssertNil(try camera([80, 95, 75]).goodDetail, "Steady throughout")
+    XCTAssertEqual(
+      try camera([90, 90, 5, 90, 5, 90, 90, 5, 90]).goodDetail,
+      "Steadiest: 0:00 to 0:20, 0:30 to 0:40, 0:50 to 1:10 and 1 more")
   }
 
   func testLongClipsAreCheckedInMorePlaces() {
