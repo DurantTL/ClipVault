@@ -76,7 +76,7 @@ This writes `ClipVault/Assets.xcassets/AppIcon.appiconset/icon_16x16_1x.png` thr
 
 ## Ingest workflow
 
-1. Click **Copy a Card** on the home screen, or **New Ingest** in the library, and choose a source — an SD card, mounted drive, or folder.
+1. Click **Copy a Card** on the home screen, or in the library toolbar, and choose a source — an SD card, mounted drive, or folder.
 2. SlateBox scans the source and detects the card layout:
    - **Sony:** prioritizes `PRIVATE/M4ROOT/CLIP`. Proxy files in `PRIVATE/M4ROOT/SUB` are skipped unless **Include Proxy Files** is enabled.
    - **Canon/DCF:** detects a root `DCIM` folder and scans video formats (`.MP4`, `.MOV`, `.CRM`). Photo and sidecar formats (`.JPG`, `.CR3`, `.THM`) are ignored.
@@ -132,7 +132,7 @@ The **Full checksum verification** checkbox is in New Ingest and Settings. If yo
 
 ## Library, culling, and review
 
-The library uses a compact sidebar, a flexible clip grid as the main workspace, and a collapsible inspector (toggled from the toolbar; the preference persists).
+The library uses a compact sidebar, a flexible clip grid as the main workspace, and a collapsible inspector (toggled from the row of controls under the project name; the preference persists).
 
 ### Ratings and culling
 
@@ -227,7 +227,7 @@ Session-relative comparison, which would reduce these false positives by flaggin
 
 ### Sharing with an outside AI app
 
-**AI and Assistants** in the Full library toolbar writes a folder with a clip list, ratings, tags, notes and picture checks, plus one still per clip if you allow it. Videos and folder paths are never included. Claude Duet for Mac can read a folder you add in its settings; the files can also be given to other AI apps. Paste the answer back to review each suggestion before accepting it. SlateBox itself sends nothing, but whatever an AI app reads goes to the company that runs it.
+**AI and Assistants** (the sparkles button in Full view) writes a folder with a clip list, ratings, tags, notes and picture checks, plus one still per clip if you allow it. Videos and folder paths are never included. Claude Duet for Mac can read a folder you add in its settings; the files can also be given to other AI apps. Paste the answer back to review each suggestion before accepting it. SlateBox itself sends nothing, but whatever an AI app reads goes to the company that runs it.
 
 ### Privacy
 

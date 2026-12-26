@@ -45,6 +45,9 @@ All notable changes to this project are documented here. The format follows
   dismissed, so nothing is forgotten before a card is formatted.
 
 ### Changed
+- Switching between Simple and Full is faster. The toolbar now has the same buttons in
+  both views, and Filter, Sort, thumbnail size, Batch, Export, Undo, Settings and the
+  other Full controls are in a row under the project name.
 - Full view fits the smallest library window. The sidebar and inspector were cut
   off at the edges, and the keyboard hints wrapped onto four lines.
 - The home screen says what the Simple / Full switch changes.
