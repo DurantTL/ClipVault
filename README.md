@@ -210,7 +210,7 @@ Focus, stability, and exposure roll into a 0–100 quality score shown on clip c
 
 **Suggestions are never applied automatically.** Apply them per clip from the inspector, or in bulk via "Apply Suggested Ratings to Unrated Clips", which never overwrites a rating a person set.
 
-**Best Clips** lists the top 5, 10 or 20 checked clips with a reason for each. It takes one from each group of similar takes, moves look-alikes down, never offers a clip you rejected, and keeps a take you already chose over a higher score. "Not this one" shows the next best. It judges how well a clip was filmed, not what happens in it, and rates nothing until you click Keep.
+**Best Clips** lists the top 5, 10 or 20 checked clips with a reason for each. It takes one from each group of similar takes, moves look-alikes down, never offers a clip you rejected, and keeps a take you already chose over a higher score. "Not This One" shows the next best. It judges how well a clip was filmed, not what happens in it, and rates nothing until you click Keep.
 
 ### Accuracy disclaimers
 

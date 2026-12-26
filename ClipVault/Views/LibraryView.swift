@@ -145,13 +145,9 @@ struct LibraryView: View {
       }
       Spacer(minLength: 0)
       if !isSimple {
-        Picker("Layout", selection: $showsViewer) {
-          Label("Grid", systemImage: "square.grid.2x2").tag(false)
-          Label("Viewer", systemImage: "play.rectangle").tag(true)
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .fixedSize()
+        BrandSegmented(
+          label: "Layout", options: [.init(value: false, title: "Grid"), .init(value: true, title: "Viewer")],
+          selection: $showsViewer)
       }
       Group {
         Button("Best Clips") { showingBestClips = true }
@@ -187,23 +183,27 @@ struct LibraryView: View {
   }
 
   private var fullControls: some View {
-    HStack(spacing: 10) {
-      Picker("Filter", selection: $viewModel.filter) {
-        ForEach(["All Clips"] + viewModel.smartFolders, id: \.self) { filter in
-          Text(filter).tag(filter)
+    HStack(spacing: 8) {
+      BrandMenu(title: "Show: \(viewModel.filter)") {
+        Picker("Show", selection: $viewModel.filter) {
+          ForEach(["All Clips"] + viewModel.smartFolders, id: \.self) { filter in
+            Text(filter).tag(filter)
+          }
         }
+        .pickerStyle(.inline)
+        .labelsHidden()
       }
-      .labelsHidden()
-      .fixedSize()
       .help("Show only some clips")
 
-      Picker("Sort", selection: $viewModel.sortOption) {
-        ForEach(ClipSortOption.allCases) { option in
-          Text(option.rawValue).tag(option)
+      BrandMenu(title: "Sort: \(viewModel.sortOption.rawValue)") {
+        Picker("Sort", selection: $viewModel.sortOption) {
+          ForEach(ClipSortOption.allCases) { option in
+            Text(option.rawValue).tag(option)
+          }
         }
+        .pickerStyle(.inline)
+        .labelsHidden()
       }
-      .labelsHidden()
-      .fixedSize()
       .help("Sort clips by")
 
       iconButton(viewModel.sortAscending ? "Ascending" : "Descending",
@@ -218,36 +218,39 @@ struct LibraryView: View {
 
       Spacer(minLength: 0)
 
-      batchMenu.fixedSize()
-      exportMenu.fixedSize()
+      batchMenu
+      exportMenu
       iconButton("Undo Last Move", "arrow.uturn.backward") { viewModel.undoMove() }
+        .disabled(viewModel.mover.lastMove == nil)
       iconButton("Open Library Folder", "folder") { viewModel.revealProject() }
       iconButton("Reveal Clip in Finder", "arrow.up.forward.app") { viewModel.reveal() }
+        .disabled(viewModel.selectedClip == nil)
       iconButton("AI and Assistants", "sparkles") { showingAssistants = true }
       iconButton("Settings", "gearshape") { showingSettings = true }
       iconButton(viewModel.inspectorVisible ? "Hide Inspector" : "Show Inspector", "sidebar.right") {
         viewModel.inspectorVisible.toggle()
       }
     }
+    .buttonStyle(.brandCompact)
     .tint(Color.brandText)
     .padding(.horizontal, 18)
     .padding(.bottom, 10)
   }
 
   private func iconButton(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) { Label(title, systemImage: icon).labelStyle(.iconOnly).frame(width: 18) }
+    Button(action: action) { Label(title, systemImage: icon).labelStyle(.iconOnly).frame(width: 16, height: 16) }
       .help(title)
   }
 
   private var batchMenu: some View {
-    Menu("Batch") {
+    BrandMenu(title: "Batch") {
       Button("Select All Visible (⌘A)") { viewModel.selectAllVisible() }
       Button("Clear Multi-Selection (Esc)") { viewModel.clearMultiSelection() }
       Divider()
-      Button("Mark selected as Keep") { viewModel.setStatus(.keep) }
-      Button("Mark selected as Maybe") { viewModel.setStatus(.maybe) }
-      Button("Mark selected as Reject") { viewModel.setStatus(.reject) }
-      Button("Clear rating") { viewModel.setStatus(.unrated) }
+      Button("Mark Selected as Keep") { viewModel.setStatus(.keep) }
+      Button("Mark Selected as Maybe") { viewModel.setStatus(.maybe) }
+      Button("Mark Selected as Reject") { viewModel.setStatus(.reject) }
+      Button("Clear Rating") { viewModel.setStatus(.unrated) }
       Menu("Set Rating") {
         ForEach([5, 4, 3, 2, 1, 0], id: \.self) { value in
           Button(value == 0 ? "0 — Unrated" : "\(value) \(String(repeating: "★", count: value))") {
@@ -277,8 +280,8 @@ struct LibraryView: View {
       Button("Create Aliases…") { showingAliasPrompt = true }
       Button("Reveal Aliases in Finder") { viewModel.revealAliases() }
       Divider()
-      Button("Copy filenames to clipboard") { viewModel.copySelectedFilenames() }
-      Button("Reveal selected in Finder") { viewModel.reveal() }
+      Button("Copy Filenames to Clipboard") { viewModel.copySelectedFilenames() }
+      Button("Reveal Selected in Finder") { viewModel.reveal() }
       Divider()
       Button("Generate Missing Thumbnails") { viewModel.generateMissingThumbnails() }
       Button("Regenerate Thumbnail for This Clip") { viewModel.regenerateThumbnailForSelectedClip() }
@@ -290,7 +293,7 @@ struct LibraryView: View {
   }
 
   private var exportMenu: some View {
-    Menu("Export") {
+    BrandMenu(title: "Export") {
       Button("Copy Keeps to Edit Folder…") { viewModel.copyToEditFolder(.keeps) }
       Button("Copy Keep + Maybe to Edit Folder…") { viewModel.copyToEditFolder(.keepsAndMaybes) }
       Button("Copy 4–5 Star Clips to Edit Folder…") { viewModel.copyToEditFolder(.fourPlusStars) }
@@ -326,6 +329,7 @@ struct LibraryView: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 8)
+    .buttonStyle(.brandCompact)
     .background(Color.brandPale)
   }
 
@@ -333,7 +337,7 @@ struct LibraryView: View {
     HStack(spacing: 12) {
       Label(summary.message, systemImage: summary.failedCount == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
         .font(.caption)
-        .foregroundStyle(summary.failedCount == 0 ? Color.green : Color.brandWarning)
+        .foregroundStyle(summary.failedCount == 0 ? Color.brandGood : .brandWarning)
         .lineLimit(2)
       Spacer()
       Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([summary.destination]) }
@@ -341,7 +345,8 @@ struct LibraryView: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 8)
-    .background((summary.failedCount == 0 ? Color.green : Color.orange).opacity(0.10))
+    .buttonStyle(.brandCompact)
+    .background((summary.failedCount == 0 ? Color.brandGood : .brandWarning).opacity(0.10))
   }
 
   private func leftoverBanner(_ message: String) -> some View {
@@ -355,7 +360,8 @@ struct LibraryView: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 8)
-    .background(Color.orange.opacity(0.10))
+    .buttonStyle(.brandCompact)
+    .background(Color.brandWarning.opacity(0.10))
   }
 
   private func aliasSummaryBanner(_ summary: AliasCreationSummary) -> some View {
@@ -370,6 +376,7 @@ struct LibraryView: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 8)
+    .buttonStyle(.brandCompact)
     .background(Color.brandPale)
   }
 
@@ -377,7 +384,7 @@ struct LibraryView: View {
     HStack(spacing: 12) {
       Label(message, systemImage: "exclamationmark.triangle.fill")
         .font(.caption)
-        .foregroundStyle(.red)
+        .foregroundStyle(Color.brandDanger)
         .lineLimit(3)
       Spacer()
       if viewModel.canRetryProjectSave {
@@ -389,7 +396,8 @@ struct LibraryView: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)
-    .background(Color.red.opacity(0.10))
+    .buttonStyle(.brandCompact)
+    .background(Color.brandDanger.opacity(0.10))
   }
 
   private var backupBanner: some View {
@@ -402,11 +410,13 @@ struct LibraryView: View {
       Spacer()
       if viewModel.isRetryingBackups { copyStatus }
       Button("Retry Backups") { viewModel.retryBackups() }
+        .buttonStyle(.brandCompactPrimary)
         .disabled(viewModel.isRetryingBackups)
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)
-    .background(Color.orange.opacity(0.12))
+    .buttonStyle(.brandCompact)
+    .background(Color.brandWarning.opacity(0.12))
   }
 
   @ViewBuilder private var copyStatus: some View {
@@ -444,12 +454,14 @@ struct LibraryView: View {
       Spacer()
       if viewModel.isResumingIngest { copyStatus }
       Button("Resume Ingest") { viewModel.resumeIngest() }
+        .buttonStyle(.brandCompactPrimary)
         .disabled(viewModel.isResumingIngest)
       Button("Reveal Project Folder") { viewModel.revealProject() }
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)
-    .background(Color.orange.opacity(0.12))
+    .buttonStyle(.brandCompact)
+    .background(Color.brandWarning.opacity(0.12))
   }
 }
 

@@ -12,7 +12,7 @@ struct HomeView: View {
         welcome
         VStack(alignment: .leading, spacing: 18) {
           if let error = vm.error {
-            Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.brandDanger)
           }
           Text("Recent projects").font(.brand(24)).foregroundStyle(Color.brandInk)
           if vm.summaries.isEmpty {
@@ -93,7 +93,7 @@ struct ProjectCard: View {
       VStack(alignment: .leading, spacing: 8) {
         ClipThumbnail(url: coverURL)
           .aspectRatio(16 / 9, contentMode: .fit)
-          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .clipShape(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
           .opacity(summary.project == nil ? 0.5 : 1)
         Text(summary.name).font(.system(size: 17, weight: .bold)).lineLimit(1)
         Text(details).foregroundStyle(Color.brandMuted).lineLimit(1)
@@ -111,12 +111,12 @@ struct ProjectCard: View {
     .buttonStyle(.plain)
     .contextMenu { actions }
     .overlay(alignment: .topTrailing) {
-      Menu { actions } label: { Label("More", systemImage: "ellipsis.circle.fill").labelStyle(.iconOnly) }
-        .menuStyle(.borderlessButton)
+      Menu { actions } label: { Label("More", systemImage: "ellipsis").labelStyle(.iconOnly).frame(width: 12, height: 16) }
+        .menuStyle(.button)
         .menuIndicator(.hidden)
+        .buttonStyle(.brandCompact)
         .fixedSize()
-        .padding(6)
-        .background(.thinMaterial, in: Circle())
+        .help("More actions for \(summary.name)")
         .padding(8)
     }
   }
@@ -153,7 +153,7 @@ struct ProjectCard: View {
         .foregroundStyle(status.ink)
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
-        .background(status.fill, in: RoundedRectangle(cornerRadius: 6))
+        .background(status.fill, in: RoundedRectangle(cornerRadius: BrandRadius.compact, style: .continuous))
     }
   }
 

@@ -25,15 +25,15 @@ struct SessionCard: View {
               badge("Selected", color: .brandText)
             }
             if session.isPartiallySelected {
-              badge("Partial selection", color: .orange)
+              badge("Partial selection", color: .brandWarning)
             }
           }
 
           if !sessionPreflightResults.isEmpty {
             HStack(spacing: 6) {
-              if newCount > 0 { badge("New \(newCount)", color: .green) }
-              if importedCount > 0 { badge("Imported \(importedCount)", color: .blue) }
-              if reviewCount > 0 { badge("Review \(reviewCount)", color: .orange) }
+              if newCount > 0 { badge("New \(newCount)", color: .brandGood) }
+              if importedCount > 0 { badge("Imported \(importedCount)", color: .brandText) }
+              if reviewCount > 0 { badge("Review \(reviewCount)", color: .brandWarning) }
             }
           }
 
@@ -49,8 +49,7 @@ struct SessionCard: View {
             systemImage: expanded ? "chevron.up" : "chevron.down"
           )
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color.brandText)
+        .buttonStyle(.brandLink)
       }
       .contentShape(Rectangle())
       .onTapGesture { onToggleSession() }
@@ -81,12 +80,12 @@ struct SessionCard: View {
       selected
         ? Color.brandPale
         : Color.brandPage,
-      in: RoundedRectangle(cornerRadius: 16)
+      in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
     )
     .overlay(
-      RoundedRectangle(cornerRadius: 16)
-        .stroke(
-          selected ? Color.brandText : Color.secondary.opacity(0.16),
+      RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
+        .strokeBorder(
+          selected ? Color.brandText : Color.brandEdge,
           lineWidth: selected ? 2 : 1
         )
     )
@@ -141,7 +140,7 @@ struct SessionCard: View {
         Text("+\(session.clips.count - 7)")
           .font(.caption.bold())
           .frame(width: 54, height: 38)
-          .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+          .background(.quaternary, in: RoundedRectangle(cornerRadius: BrandRadius.compact, style: .continuous))
       }
     }
   }
@@ -188,7 +187,7 @@ struct ClipSelectionRow: View {
       .toggleStyle(.checkbox)
     }
     .padding(8)
-    .background(rowBackground, in: RoundedRectangle(cornerRadius: 10))
+    .background(rowBackground, in: RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous))
   }
 
   private var rowBackground: Color {
@@ -206,7 +205,7 @@ struct IngestPreviewThumbnailView: View {
 
   var body: some View {
     ZStack {
-      RoundedRectangle(cornerRadius: 8)
+      RoundedRectangle(cornerRadius: BrandRadius.compact, style: .continuous)
         .fill(.quaternary)
       if let image = previewImage {
         Image(nsImage: image)
@@ -226,7 +225,7 @@ struct IngestPreviewThumbnailView: View {
       }
     }
     .frame(width: width, height: height)
-    .clipShape(RoundedRectangle(cornerRadius: 8))
+    .clipShape(RoundedRectangle(cornerRadius: BrandRadius.compact, style: .continuous))
   }
 
   private var previewImage: NSImage? {
@@ -257,7 +256,7 @@ struct SourceVolumeCard: View {
             if !option.isAvailable {
               Text("Disconnected")
                 .font(.caption2.bold())
-                .foregroundStyle(.red)
+                .foregroundStyle(Color.brandDanger)
             }
           }
           Text(option.capacitySummary)
@@ -275,8 +274,8 @@ struct SourceVolumeCard: View {
                 .foregroundStyle(
                   option.structureBadge == .sony
                     || option.structureBadge == .canonDCF
-                    ? .green
-                    : .secondary
+                    ? Color.brandGood
+                    : Color.secondary
                 )
             }
           }
@@ -289,14 +288,14 @@ struct SourceVolumeCard: View {
         isSelected
           ? Color.brandPale
           : Color.brandPage,
-        in: RoundedRectangle(cornerRadius: 10)
+        in: RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous)
       )
       .overlay(
-        RoundedRectangle(cornerRadius: 10)
-          .stroke(
+        RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous)
+          .strokeBorder(
             isSelected
               ? Color.brandText
-              : Color.secondary.opacity(0.12)
+              : Color.brandEdge
           )
       )
     }

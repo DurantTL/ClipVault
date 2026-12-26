@@ -48,6 +48,11 @@ All notable changes to this project are documented here. The format follows
   dismissed, so nothing is forgotten before a card is formatted.
 
 ### Changed
+- Every button uses one design in three sizes, with a clear outline, a response to the
+  pointer, and a readable label when it is disabled. Corners, stars and status colors
+  match across screens, and Settings uses the same cards and tabs as the rest of the app.
+- Pause and Resume are one button, media checks start from one place instead of three,
+  and the selection buttons in Full New Ingest wrap instead of running off the edge.
 - The inspector shows the check results right under the rating, in plain words with
   problems first. The numbers are under Measurements, and every card can be folded.
 - Switching between Simple and Full is faster. The toolbar now has the same buttons in

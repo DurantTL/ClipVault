@@ -19,7 +19,7 @@ struct ClipInspectorView: View {
                 .lineLimit(2)
               HStack {
                 Button("Preview / Play", systemImage: "play.fill") { vm.previewSelected() }
-                  .buttonStyle(.borderedProminent)
+                  .buttonStyle(.brandCompactPrimary)
                   .disabled(clip.currentPath.isEmpty)
                 Button("Reveal", systemImage: "arrow.up.forward.app") { vm.reveal() }
                   .disabled(clip.currentPath.isEmpty)
@@ -34,7 +34,6 @@ struct ClipInspectorView: View {
                 StarRatingView(rating: clip.rating) { vm.setRating($0) }
                 if clip.rating > 0 {
                   Button("Clear") { vm.setRating(0) }
-                    .controlSize(.mini)
                 }
               }
             }
@@ -52,6 +51,7 @@ struct ClipInspectorView: View {
       .padding()
     }
     .frame(minWidth: 320)
+    .buttonStyle(.brandCompact)
     .background(Color.brandPage)
   }
 
@@ -129,7 +129,7 @@ struct ClipInspectorView: View {
     if let message = clip.errorMessage {
       CardContainer {
         Label(message, systemImage: "exclamationmark.triangle.fill")
-          .foregroundStyle(.red)
+          .foregroundStyle(Color.brandDanger)
       }
     }
   }
@@ -159,11 +159,10 @@ struct ClipInspectorView: View {
     }
     HStack {
       Button(clip.analysisStatus == .complete ? "Check Again" : "Check This Clip") { vm.analyzeSelectedClip() }
-      Menu("More Clips") {
+      BrandMenu(title: "More Clips") {
         Button("Check Visible Clips") { vm.analyzeVisibleClips() }
         Button("Check All Clips") { vm.analyzeLocally(mode: .fast) }
       }
-      .fixedSize()
     }
     .disabled(vm.isAnalyzing)
     if clip.analysisStatus == .complete {

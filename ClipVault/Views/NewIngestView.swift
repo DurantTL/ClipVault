@@ -68,6 +68,7 @@ struct NewIngestView: View {
         Spacer()
         Button("Refresh", systemImage: "arrow.clockwise") { vm.refreshSources() }
           .labelStyle(.iconOnly)
+          .help("Look for cards and drives again")
       }
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
@@ -89,10 +90,11 @@ struct NewIngestView: View {
         systemImage: vm.detectedCardType == .generic ? "folder" : "checkmark.seal.fill"
       )
       .font(.caption)
-      .foregroundStyle(vm.detectedCardType == .generic ? Color.secondary : Color.green)
+      .foregroundStyle(vm.detectedCardType == .generic ? Color.secondary : Color.brandGood)
     }
     .padding(18)
     .frame(width: 230)
+    .buttonStyle(.brandCompact)
   }
 
   private func sourceSection(
@@ -135,14 +137,14 @@ struct NewIngestView: View {
           .font(.subheadline)
           .foregroundStyle(.secondary)
           .lineLimit(2)
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(spacing: 8) {
-            Button("Select All") { vm.selectAllSessions() }
-            Button("Clear Selection") { vm.clearSessionSelection() }
-            Button("Select Today") { vm.selectTodaySessions() }
-            Button("Select New Only") {
-              selectNewOnly()
-            }
+        WrapLayout {
+          Button("Select All") { vm.selectAllSessions() }
+          Button("Clear Selection") { vm.clearSessionSelection() }
+          Button("Select Today") { vm.selectTodaySessions() }
+          Button("Select New Only") {
+            selectNewOnly()
+          }
+          HStack(spacing: 4) {
             DatePicker(
               "Select by Date",
               selection: $vm.selectDate,
@@ -150,18 +152,15 @@ struct NewIngestView: View {
             )
             .labelsHidden()
             Button("Select by Date") { vm.selectSessions(on: vm.selectDate) }
-            Button(preflight.hasResults ? "Refresh Preflight" : "Run Preflight") {
-              runPreflight()
-            }
-            .disabled(!canRunPreflight || preflight.isRunning)
-            Button("Reload") {
-              preflight.reset()
-              // Keep prefersNewOnlySelection across rescan; Preflight refresh re-applies.
-              vm.scan(settings: settings)
-            }
           }
-          .padding(.bottom, 2)
+          Button("Reload") {
+            preflight.reset()
+            // Keep prefersNewOnlySelection across rescan; Preflight refresh re-applies.
+            vm.scan(settings: settings)
+          }
+          .help("Scan the source again")
         }
+        .buttonStyle(.brandCompact)
         if vm.isScanning {
           HStack(spacing: 8) {
             ProgressView().controlSize(.small)
@@ -258,7 +257,7 @@ struct NewIngestView: View {
         Text("Applied to copied clips from this source. Per-clip metadata remains editable after ingest.")
           .font(.caption)
           .foregroundStyle(.secondary)
-        Button("Change Destination", systemImage: "folder.badge.plus") {
+        Button(vm.destinationURL == nil ? "Choose Destination" : "Change Destination", systemImage: "folder.badge.plus") {
           vm.chooseDestination()
         }
         Text(vm.destinationURL?.path ?? "No destination selected")
@@ -274,19 +273,6 @@ struct NewIngestView: View {
         .disabled(vm.groupingMode != .dateAndGap)
         Picker("Already Imported", selection: $vm.alreadyImportedMode) {
           ForEach(AlreadyImportedMode.allCases) { Text($0.rawValue).tag($0) }
-        }
-        Button(preflight.hasResults ? "Refresh Media Check" : "Check for Existing Media") {
-          runPreflight()
-        }
-        .disabled(!canRunPreflight || preflight.isRunning)
-        if preflight.hasResults {
-          Text(
-            "\(preflight.summary.newCount) new • "
-            + "\(preflight.summary.alreadyImportedCount) imported • "
-            + "\(preflight.summary.reviewCount) review"
-          )
-          .font(.caption.bold())
-          .foregroundStyle(.secondary)
         }
         Toggle("Full checksum verification (recommended)", isOn: $settings.usesFullChecksums)
         Text(
@@ -347,6 +333,7 @@ struct NewIngestView: View {
       .padding(20)
     }
     .frame(width: 360)
+    .buttonStyle(.brandCompact)
   }
 
   private var canStart: Bool {
@@ -403,18 +390,18 @@ struct NewIngestView: View {
       )
       .font(.caption)
       .foregroundStyle(
-        vm.destinationCapacityStatus == .insufficient ? Color.red : Color.brandWarning
+        vm.destinationCapacityStatus == .insufficient ? Color.brandDanger : Color.brandWarning
       )
     }
     if let conflict = vm.destinationConflictError {
       Label(conflict, systemImage: "exclamationmark.octagon.fill")
         .font(.caption)
-        .foregroundStyle(Color.red)
+        .foregroundStyle(Color.brandDanger)
     }
     if let issue = vm.backupBlockingIssue {
       Label(issue, systemImage: "exclamationmark.octagon.fill")
         .font(.caption)
-        .foregroundStyle(Color.red)
+        .foregroundStyle(Color.brandDanger)
     }
     ForEach(vm.backupWarnings, id: \.self) { warning in
       Label(warning, systemImage: "exclamationmark.triangle.fill")
@@ -434,7 +421,7 @@ struct NewIngestView: View {
   @ViewBuilder private var simpleWarnings: some View {
     ingestWarnings
     if let message = vm.nameValidationError ?? vm.error {
-      Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+      Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.brandDanger)
     }
   }
 
@@ -499,12 +486,12 @@ struct NewIngestView: View {
           : "exclamationmark.triangle.fill"
       )
       .font(.caption)
-      .foregroundStyle(vm.error == nil ? Color.secondary : Color.red)
+      .foregroundStyle(vm.error == nil ? Color.secondary : Color.brandDanger)
       .padding(10)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
-        (vm.error == nil ? Color.secondary : Color.red).opacity(0.10),
-        in: RoundedRectangle(cornerRadius: 10)
+        (vm.error == nil ? Color.secondary : Color.brandDanger).opacity(0.10),
+        in: RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous)
       )
     }
   }
@@ -516,11 +503,7 @@ struct NewIngestView: View {
           Label("Copy Progress", systemImage: "arrow.down.doc")
             .font(.headline)
           IngestProgressView(progress: vm.progress)
-          HStack {
-            Button("Pause") { vm.ingestService.pause() }
-            Button("Resume") { vm.ingestService.resume() }
-            Button("Cancel") { vm.ingestService.cancel() }
-          }
+          CopyControls(service: vm.ingestService)
         }
       }
     }

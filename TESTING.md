@@ -69,10 +69,12 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] "Copy Another Card" starts with nothing chosen from the last card
 - [ ] Stop a Simple copy: the result says it is not finished, and the project can be continued
 - [ ] Close the window during a Simple copy: the project opens when the copy ends
+- [ ] Buttons: moving the pointer over one changes it, a disabled one is gray but readable, and Tab shows a focus ring (turn on Keyboard navigation in System Settings > Keyboard)
+- [ ] Pause turns into Resume and back, in Simple and in Full
 - [ ] Settings opened from a project closes with Done and with Esc
 - [ ] Home, New Ingest, library and Settings are readable in light and in dark
 - [ ] Review: Reject / Maybe / Keep moves to the next unrated clip; space plays and pauses; number keys rate
-- [ ] Best Clips: the list makes sense for footage you know, similar takes appear once, and Keep, Keep all, Undo and Not this one work
+- [ ] Best Clips: the list makes sense for footage you know, similar takes appear once, and Keep, Keep All, Undo and Not This One work
 - [ ] Right panel in Full: problems are listed first, and folded cards stay folded when you select another clip or reopen the app
 - [ ] Suggested Ratings: compare with 10-20 clips you know are good, shaky or soft, and note where it is wrong
 - [ ] A tripod shot and a smooth pan score as steady; handheld walking does not
@@ -88,7 +90,7 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] "Clear sound" off: sound problems are shown but do not change suggested stars
 - [ ] An interview with repeated takes is grouped; different scenes are not
 - [ ] Keep one take, mark the others, Undo; earlier ratings are never changed
-- [ ] "Remove" and "These Are Not Takes" still apply after reopening the project
+- [ ] "Not a Take" and "These Are Not Takes" still apply after reopening the project
 
 ## Copy protection
 

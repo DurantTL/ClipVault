@@ -65,6 +65,8 @@ struct SidebarView: View {
             vm.addFolder(newFolder)
             newFolder = ""
           }
+          .buttonStyle(.brandCompact)
+          .disabled(newFolder.trimmingCharacters(in: .whitespaces).isEmpty)
         }
       }
 

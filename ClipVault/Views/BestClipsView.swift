@@ -38,7 +38,7 @@ struct BestClipsView: View {
           }
         }
         if !passedOver.isEmpty {
-          Button("Bring back \(passedOver.count) passed over") {
+          Button("Bring Back \(passedOver.count) Passed Over") {
             passedOver = []
             choose()
           }
@@ -79,19 +79,21 @@ struct BestClipsView: View {
         Text(status).foregroundStyle(.secondary)
       }
       Spacer()
-      Picker("Show", selection: $count) {
-        ForEach([5, 10, 20], id: \.self) { Text("Top \($0)").tag($0) }
+      BrandMenu(title: "Top \(count)", size: .regular) {
+        Picker("Show", selection: $count) {
+          ForEach([5, 10, 20], id: \.self) { Text("Top \($0)").tag($0) }
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
       }
-      .labelsHidden()
-      .fixedSize()
       if vm.isAnalyzing {
         ProgressView().controlSize(.small)
         Button("Stop") { vm.cancelAnalysis() }
       } else if !unchecked.isEmpty {
-        Button("Check \(unchecked.count) clip\(unchecked.count == 1 ? "" : "s")") { vm.checkPictures(ids: unchecked) }
+        Button("Check \(unchecked.count) Clip\(unchecked.count == 1 ? "" : "s")") { vm.checkPictures(ids: unchecked) }
       }
       if !unrated.isEmpty {
-        Button("Keep all \(unrated.count)") { keep(unrated) }.buttonStyle(.brand)
+        Button("Keep All \(unrated.count)") { keep(unrated) }.buttonStyle(.brand)
       }
       Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
     }
@@ -112,7 +114,7 @@ struct BestClipsView: View {
         .frame(width: 34)
       ClipThumbnail(url: vm.existingThumbnailURL(for: clip))
         .frame(width: 160, height: 90)
-        .clipShape(RoundedRectangle(cornerRadius: 9))
+        .clipShape(RoundedRectangle(cornerRadius: BrandRadius.picture, style: .continuous))
       VStack(alignment: .leading, spacing: 5) {
         HStack(spacing: 10) {
           Text(clip.currentFilename).font(.headline).lineLimit(1).truncationMode(.middle)
@@ -126,7 +128,7 @@ struct BestClipsView: View {
           dismiss()
           vm.play(clip, from: pick.suggestion.bestPart?.lowerBound ?? 0)
         }
-        .buttonStyle(.link)
+        .buttonStyle(.brandLink)
       }
       Spacer(minLength: 8)
       if let rating = before[clip.id] {
@@ -139,7 +141,7 @@ struct BestClipsView: View {
         if clip.cullStatus != .keep {
           Button("Keep") { keep([clip]) }.buttonStyle(.brand)
         }
-        Button("Not this one") {
+        Button("Not This One") {
           passedOver.insert(clip.id)
           choose()
         }
@@ -147,8 +149,8 @@ struct BestClipsView: View {
       }
     }
     .padding(12)
-    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: 14))
-    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.brandLine))
+    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous).strokeBorder(Color.brandLine))
   }
 
   private func keep(_ clips: [Clip]) {

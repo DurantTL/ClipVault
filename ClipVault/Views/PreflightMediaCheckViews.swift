@@ -5,11 +5,11 @@ import SwiftUI
 extension PreflightClipStatus {
   var color: Color {
     switch self {
-    case .newMedia: return .green
+    case .newMedia: return .brandGood
     case .alreadyInDestination, .alreadyInAnotherProject, .alreadyOnBackup:
       return .brandText
-    case .possibleDuplicate: return .orange
-    case .sameNameDifferentSize: return .red
+    case .possibleDuplicate: return .brandWarning
+    case .sameNameDifferentSize: return .brandDanger
     }
   }
 
@@ -49,7 +49,7 @@ struct PreflightSummaryCard: View {
             .fixedSize(horizontal: false, vertical: true)
 
           HStack(spacing: 8) {
-            summaryPill("New", count: preflight.summary.newCount, color: .green)
+            summaryPill("New", count: preflight.summary.newCount, color: .brandGood)
             summaryPill(
               "Imported",
               count: preflight.summary.alreadyImportedCount,
@@ -58,7 +58,7 @@ struct PreflightSummaryCard: View {
             summaryPill(
               "Review",
               count: preflight.summary.reviewCount,
-              color: .orange
+              color: .brandWarning
             )
           }
           .opacity(preflight.hasResults ? 1 : 0.45)
@@ -69,7 +69,7 @@ struct PreflightSummaryCard: View {
         Button(preflight.hasResults ? "Refresh Preflight" : "Run Preflight") {
           onRun()
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.brandCompactPrimary)
         .disabled(!canRun || preflight.isRunning)
       }
       .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
@@ -146,7 +146,7 @@ struct LeftoverFilesCard: View {
             if settings.copyOtherFiles {
               Label(copyingText(copyable), systemImage: "checkmark.circle.fill")
                 .font(.caption)
-                .foregroundStyle(.green)
+                .foregroundStyle(Color.brandGood)
                 .fixedSize(horizontal: false, vertical: true)
             }
           }
@@ -170,7 +170,7 @@ struct LeftoverFilesCard: View {
           ForEach(summary.groups) { group in
             Text("\(group.text) — \(FileSizeFormatterUtil.string(group.bytes))")
               .font(.caption)
-              .foregroundStyle(group.category.needsAttention ? Color.orange : Color.secondary)
+              .foregroundStyle(group.category.needsAttention ? Color.brandWarning : Color.secondary)
           }
           ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
@@ -187,7 +187,7 @@ struct LeftoverFilesCard: View {
                     NSWorkspace.shared.activateFileViewerSelecting([file.url])
                   }
                   .labelStyle(.iconOnly)
-                  .buttonStyle(.borderless)
+                  .buttonStyle(.brandLink)
                 }
                 .font(.caption)
               }
@@ -208,7 +208,7 @@ struct LeftoverFilesCard: View {
             systemImage: summary.needsAttention ? "exclamationmark.triangle.fill" : "info.circle"
           )
           .font(.headline)
-          .foregroundStyle(summary.needsAttention ? Color.orange : Color.secondary)
+          .foregroundStyle(summary.needsAttention ? Color.brandWarning : Color.secondary)
           Text(detail(summary))
             .font(.caption)
             .foregroundStyle(.secondary)

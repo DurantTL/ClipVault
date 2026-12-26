@@ -173,7 +173,7 @@ struct SimpleIngestView<Warnings: View>: View {
           }
           .padding(.horizontal, 20)
           .padding(.vertical, 14)
-          .background(Color.brandPale, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .background(Color.brandPale, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -193,7 +193,7 @@ struct SimpleIngestView<Warnings: View>: View {
   private var sourceMenu: some View {
     HStack {
       Text("From").foregroundStyle(Color.brandMuted)
-      Menu(vm.sourceURL?.lastPathComponent ?? "Choose a card or drive") {
+      BrandMenu(title: vm.sourceURL?.lastPathComponent ?? "Choose a card or drive", size: .regular) {
         ForEach(vm.sourceOptions + vm.recentManualSources) { option in
           Button(option.name) { vm.selectDetectedSource(option, settings: settings) }
         }
@@ -201,10 +201,8 @@ struct SimpleIngestView<Warnings: View>: View {
         Button("Other Folder…") { vm.chooseSource(settings: settings) }
         Button("Look Again") { vm.refreshSources() }
       }
-      .fixedSize()
     }
     .font(.title3)
-    .controlSize(.large)
   }
 
   private var destination: some View {
@@ -215,7 +213,7 @@ struct SimpleIngestView<Warnings: View>: View {
           .textFieldStyle(.plain)
           .padding(.horizontal, 12)
           .frame(height: 40)
-          .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brandLine, lineWidth: 1.5))
+          .overlay(RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous).strokeBorder(Color.brandEdge, lineWidth: 1.5))
       }
       GridRow {
         Text("Copy to").foregroundStyle(Color.brandMuted)
@@ -264,7 +262,7 @@ struct SimpleIngestView<Warnings: View>: View {
       }
       .padding(.horizontal, 20)
       .padding(.vertical, 14)
-      .background(Color.brandPale, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .background(Color.brandPale, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -287,12 +285,8 @@ struct SimpleIngestView<Warnings: View>: View {
     Text("File \(vm.progress.currentIndex) of \(vm.progress.totalCount). Stopping is safe, and you can continue later.")
       .font(.title3)
       .foregroundStyle(Color.brandMuted)
-    HStack(spacing: 12) {
-      Button("Pause") { vm.ingestService.pause() }
-      Button("Resume") { vm.ingestService.resume() }
-      Button("Stop") { vm.ingestService.cancel() }
-    }
-    .buttonStyle(.brandSecondaryLarge)
+    CopyControls(service: vm.ingestService, spacing: 12)
+      .buttonStyle(.brandSecondaryLarge)
   }
 
   @ViewBuilder private func done(_ project: ClipVaultProject, _ outcome: CopyOutcome) -> some View {
@@ -307,5 +301,23 @@ struct SimpleIngestView<Warnings: View>: View {
         .buttonStyle(.brandLarge)
       Button("Copy Another Card", action: copyAnother).buttonStyle(.brandSecondaryLarge)
     }
+  }
+}
+
+/// Pause turns into Resume while paused, so only the one that does something shows.
+struct CopyControls: View {
+  let service: IngestService
+  var spacing: CGFloat = 8
+  @State private var isPaused = false
+
+  var body: some View {
+    HStack(spacing: spacing) {
+      Button(isPaused ? "Resume" : "Pause") {
+        if isPaused { service.resume() } else { service.pause() }
+        isPaused = service.isPausedNow
+      }
+      Button("Stop") { service.cancel() }
+    }
+    .onAppear { isPaused = service.isPausedNow }
   }
 }
