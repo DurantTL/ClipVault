@@ -39,7 +39,7 @@ struct LibraryView: View {
     .sheet(isPresented: $showingBestClips) { BestClipsView(vm: viewModel) }
     .sheet(isPresented: $showingTakes) { SimilarTakesView(vm: viewModel) }
     .sheet(isPresented: $showingAssistants) { AssistantsView(vm: viewModel) }
-    .sheet(isPresented: $showingSettings) { SettingsView() }
+    .sheet(isPresented: $showingSettings) { SettingsSheet { showingSettings = false } }
     .sheet(isPresented: $showingBatchMetadata) { BatchMetadataView(vm: viewModel) }
     .alert("New Tag", isPresented: $showingNewTagPrompt) {
       TextField("Tag name", text: $newTagName)

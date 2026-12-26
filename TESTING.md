@@ -69,6 +69,7 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] "Copy Another Card" starts with nothing chosen from the last card
 - [ ] Stop a Simple copy: the result says it is not finished, and the project can be continued
 - [ ] Close the window during a Simple copy: the project opens when the copy ends
+- [ ] Settings opened from a project closes with Done and with Esc
 - [ ] Home, New Ingest, library and Settings are readable in light and in dark
 - [ ] Review: Reject / Maybe / Keep moves to the next unrated clip; space plays and pauses; number keys rate
 - [ ] Best Clips: the list makes sense for footage you know, similar takes appear once, and Keep, Keep all, Undo and Not this one work

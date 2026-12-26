@@ -112,6 +112,29 @@ final class ScreenTests: XCTestCase {
 
   // MARK: - What the result screen says
 
+  func testSettingsOpenedFromAProjectCanBeClosed() throws {
+    try draw(SettingsSheet(close: {}), "settings", size: NSSize(width: 900, height: 760))
+
+    var closed = false
+    let window = NSWindow(
+      contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 760), styleMask: [.titled],
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = NSHostingView(
+      rootView: SettingsSheet(close: { closed = true }).environmentObject(AppSettings()))
+    window.orderFrontRegardless()
+    RunLoop.current.run(until: Date().addingTimeInterval(1))
+    let escape = try XCTUnwrap(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+        context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53))
+    _ = window.performKeyEquivalent(with: escape)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+    window.contentView = nil
+    window.close()
+    XCTAssertTrue(closed, "Esc should press Done")
+  }
+
   func testResultNeverClaimsMoreThanWasChecked() throws {
     var project = try makeProject("Worship service")
     let full = CopyOutcome(project: project, backupRoles: [])

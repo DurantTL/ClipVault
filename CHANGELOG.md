@@ -103,6 +103,8 @@ All notable changes to this project are documented here. The format follows
   published GitHub Release.
 
 ### Fixed
+- Settings opened from a project has a Done button and closes with Esc. There was no
+  way out of it before.
 - Ratings, tags and notes changed during Resume, Retry Backups or local analysis
   are no longer overwritten when that work finishes.
 - Preflight keeps clips selected when they reuse a filename but have a different

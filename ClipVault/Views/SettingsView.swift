@@ -41,6 +41,29 @@ enum AppAccentColor: String, CaseIterable, Identifiable {
   }
 }
 
+/// Settings opened on top of a project. A sheet has no close button of its own,
+/// unlike the separate Settings window.
+struct SettingsSheet: View {
+  let close: () -> Void
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Text("Settings").font(.brand(28))
+        Spacer()
+        Button("Done", action: close)
+          .buttonStyle(.brand)
+          .keyboardShortcut(.cancelAction)
+          .help("Close Settings (Esc). Changes are saved as you make them.")
+      }
+      .padding(.horizontal, 22)
+      .padding(.vertical, 14)
+      SettingsView()
+    }
+    .background(Color.brandPage)
+  }
+}
+
 struct SettingsView: View {
   @EnvironmentObject var settings: AppSettings
   @AppStorage("settingsSelectedTab") private var selectedTabRaw = SettingsTab.storage.rawValue
