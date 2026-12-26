@@ -75,6 +75,7 @@ extension IngestService {
 
           do {
             try SafeFilename.assertContained(destination, in: projectFolder)
+            if !clip.sourceRelativePath.isEmpty { try SafeFilename.assertContained(source, in: sourceRoot) }
             try FileManager.default.createDirectory(
               at: destination.deletingLastPathComponent(),
               withIntermediateDirectories: true

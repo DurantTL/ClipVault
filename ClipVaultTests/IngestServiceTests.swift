@@ -547,4 +547,56 @@ final class IngestServiceTests: XCTestCase {
     XCTAssertTrue(project.clips.isEmpty)
     XCTAssertTrue(project.unverifiedExtraFiles.isEmpty)
   }
+
+  func testRenamedRawAndProxyKeepTheSameNumber() async throws {
+    let videos = [
+      try addSourceVideo("DCIM/100NCZ_9/DSC_0001.MP4"),
+      try addSourceVideo("DCIM/100NCZ_9/DSC_0001.NEV", bytes: 300),
+      try addSourceVideo("DCIM/100NCZ_9/DSC_0002.MOV"),
+    ]
+    let settings = makeSettings()
+    let renamed = settings.renameFilesDuringIngest
+    defer { settings.renameFilesDuringIngest = renamed }
+    settings.renameFilesDuringIngest = true
+
+    let (project, _) = try await ingest(videos, settings: settings)
+
+    let names = project.clips.map { ($0.currentFilename as NSString).deletingPathExtension }
+    XCTAssertEqual(names[0], names[1])
+    XCTAssertTrue(names[1].hasSuffix("-0001"))
+    XCTAssertTrue(names[2].hasSuffix("-0002"))
+    XCTAssertTrue(project.clips.allSatisfy { $0.verificationStatus == .verified })
+  }
+
+  func testResumeNeverReadsOutsideTheSource() async throws {
+    let secret = directory.appendingPathComponent("private.mp4")
+    try Data([1, 2, 3]).write(to: secret)
+    let (project, service) = try await ingest([try addSourceVideo("A.mp4", exists: false)], settings: makeSettings())
+    var crafted = project
+    crafted.clips[0].sourceRelativePath = "../private.mp4"
+
+    let resumed = try await service.resume(
+      project: crafted, sourceRoot: sourceRoot, settings: makeSettings()) { _ in }
+
+    XCTAssertEqual(resumed.clips[0].verificationStatus, .failed)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: resumed.clips[0].currentPath))
+  }
+
+  func testCopiedProjectOpensAndSavesInItsOwnFolder() async throws {
+    let (project, _) = try await ingest([try addSourceVideo("A.mp4")], settings: makeSettings())
+    let original = URL(fileURLWithPath: project.projectFolderPath)
+    let copy = directory.appendingPathComponent("Copy of project", isDirectory: true)
+    try FileManager.default.copyItem(at: original, to: copy)
+    let originalFile = original.appendingPathComponent(ProjectStore.metadataName)
+    let before = try Data(contentsOf: originalFile)
+
+    let store = ProjectStore()
+    var opened = try store.load(from: copy)
+    XCTAssertTrue(SafeFilename.isContained(URL(fileURLWithPath: opened.clips[0].currentPath), in: copy))
+    opened.clips[0].applyRating(5)
+    try store.save(opened)
+
+    XCTAssertEqual(try Data(contentsOf: originalFile), before, "The original must not change")
+    XCTAssertEqual(try store.load(from: copy).clips[0].rating, 5)
+  }
 }

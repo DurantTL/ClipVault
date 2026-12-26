@@ -262,7 +262,9 @@ extension IngestService {
         results = try await copyBackupsIfNeeded(
           primaryFile: primaryFile,
           projectFolder: projectFolder,
-          relativePath: clip.relativePath,
+          // Backups keep the layout of the original ingest, even when the
+          // clip was moved in the library afterwards.
+          relativePath: clip.destinationRelativePath.isEmpty ? clip.relativePath : clip.destinationRelativePath,
           source: clip.sourceRootURL,
           originalChecksum: clip.checksum,
           settings: settings,
@@ -456,9 +458,10 @@ extension IngestService {
     record.destinationPath = projectFolder.path
     record.byteSize = file.size
     do {
-      guard let source = sourceRoot?.appendingPathComponent(file.sourceRelativePath),
+      guard let sourceRoot, case let source = sourceRoot.appendingPathComponent(file.sourceRelativePath),
         FileManager.default.fileExists(atPath: source.path)
       else { throw CocoaError(.fileReadNoSuchFile) }
+      try SafeFilename.assertContained(source, in: sourceRoot)
       try SafeFilename.assertContained(destination, in: projectFolder)
       try FileManager.default.createDirectory(
         at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)

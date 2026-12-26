@@ -79,10 +79,12 @@ This writes `ClipVault/Assets.xcassets/AppIcon.appiconset/icon_16x16_1x.png` thr
 1. Click **Copy a Card** on the home screen, or in the library toolbar, and choose a source — an SD card, mounted drive, or folder.
 2. SlateBox scans the source and detects the card layout:
    - **Sony:** prioritizes `PRIVATE/M4ROOT/CLIP`. Proxy files in `PRIVATE/M4ROOT/SUB` are skipped unless **Include Proxy Files** is enabled.
-   - **Canon/DCF:** detects a root `DCIM` folder and scans video formats (`.MP4`, `.MOV`, `.CRM`). Photo and sidecar formats (`.JPG`, `.CR3`, `.THM`) are ignored.
+   - **Canon:** scans the whole card, because the folder depends on the format: `DCIM` or `XFVC` for MP4, `CRM` for Cinema RAW Light, `CONTENTS` for MXF.
+   - **Nikon:** scans the whole card, including `DCIM` and `CLIPDATA`. N-RAW `.NEV` and R3D NE `.R3D` files are copied together with the `.MP4` proxy the camera records beside them. The pair keeps one number if files are renamed.
+   - **Other camera cards** with a `DCIM` folder are scanned completely too, including AVCHD folders. Photos and camera data files are never treated as clips.
    - **Generic:** recursive video scan.
 3. Review detected **sessions**. Clips are grouped by recording date with a 90-minute gap split, so a day with several shoots can be selected in chunks. Session cards show the time range, clip count, total size, and card type, and expand to individual files with checkboxes.
-   Below the check for existing media, a card lists **files that will not be copied**: photos, audio, video formats SlateBox does not support (such as RED `.R3D` and Blackmagic `.BRAW`), videos in folders it does not scan, and anything else. Proxies and camera data files are listed too, but do not raise a warning on their own. The totals, including clips you left unselected, are saved with the project and shown in the library until dismissed.
+   Below the check for existing media, a card lists **files that will not be copied**: photos, audio, video formats SlateBox does not support (such as Blackmagic `.BRAW` and RED camera `.RDC` folders), videos in folders it does not scan, and anything else. Proxies and camera data files are listed too, but do not raise a warning on their own. The totals, including clips you left unselected, are saved with the project and shown in the library until dismissed.
 
    Turn on **Also copy photos, audio and other files** to copy them too. Everything on the source except proxies and hidden files goes into an `Other Files` folder in the project, in its original folder layout, and is verified, backed up and resumed like clips. These files are not shown in the library or culled; the Verification Report CSV lists them. The option is off by default and applies to the whole source, whichever clips are selected.
 4. Select what to copy using the session and clip checkboxes, or Select All, Clear Selection, Select Today, Select New Only, or Select by Date.
@@ -338,7 +340,7 @@ The hidden identifiers — `.clipvault-project.json`, `.clipvault-cache/`, `.cli
 
 **Constraints:**
 
-- Preview, metadata, and thumbnail support depend on AVFoundation codecs available on the user's Mac. `.CRM` files may copy and verify even when preview is unavailable.
+- Preview, metadata, and thumbnail support depend on AVFoundation codecs available on the user's Mac. Canon `.CRM` and `.MXF` and Nikon `.NEV` and `.R3D` files are copied and verified even when this Mac cannot preview them. Installing Apple's Pro Video Formats may add MXF preview.
 - Recent projects reopen automatically only while the project folder, SSD, or NAS mount is available at the expected location or resolvable by bookmark.
 - The app icon and in-app logo are polished placeholders, not final brand assets ([#61](https://github.com/DurantTL/ClipVault/issues/61)).
 - Analysis is rule-based and Vision-based only; no cloud AI and no heavy Core ML model is included.

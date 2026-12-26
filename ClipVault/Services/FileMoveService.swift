@@ -18,6 +18,9 @@ final class FileMoveService {
       try SafeFilename.assertContained(targetDir, in: projectFolder)
       try FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
       let from = URL(fileURLWithPath: clip.currentPath)
+      // A project file can name any path. Only the project's own copies are
+      // ever moved, never a card or someone else's file.
+      try SafeFilename.assertContained(from, in: projectFolder)
       let to = SafeFilename.uniqueURL(for: targetDir.appendingPathComponent(clip.currentFilename))
       try FileManager.default.moveItem(at: from, to: to)
       if !continuingBatch { lastBatch = [] }
@@ -25,8 +28,11 @@ final class FileMoveService {
       clip.currentPath = to.path
       clip.currentFilename = to.lastPathComponent
       clip.assignedFolder = folder
-      clip.relativePath = to.path.replacingOccurrences(of: projectFolder.path + "/", with: "")
+      clip.relativePath = Self.relativePath(of: to, in: projectFolder)
     }
+  }
+  private static func relativePath(of url: URL, in folder: URL) -> String {
+    url.path.hasPrefix(folder.path + "/") ? String(url.path.dropFirst(folder.path.count + 1)) : url.lastPathComponent
   }
   func undo(project: inout ClipVaultProject) throws {
     let projectFolder = security.projectFolderURL(for: project)
@@ -40,8 +46,7 @@ final class FileMoveService {
           project.clips[i].currentPath = dest.path
           project.clips[i].currentFilename = dest.lastPathComponent
           project.clips[i].assignedFolder = m.oldFolder
-          project.clips[i].relativePath = dest.path.replacingOccurrences(
-            of: projectFolder.path + "/", with: "")
+          project.clips[i].relativePath = Self.relativePath(of: dest, in: projectFolder)
         }
         lastBatch.removeLast()
       }

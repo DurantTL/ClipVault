@@ -31,7 +31,7 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] New Ingest opens without clipping
 - [ ] Source folder can be selected
 - [ ] Sony card structure is detected
-- [ ] Canon/DCF `DCIM` folder is detected
+- [ ] A card with a `DCIM` folder is detected and named by maker (Canon, Nikon or Camera Card)
 - [ ] A detected non-removable source prompts for access at most once
 - [ ] Swapping between two granted sources does not re-prompt
 - [ ] Swapping back to the first source rescans without a prompt
@@ -108,11 +108,20 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] Stop during Resume leaves a resumable project
 - [ ] Home returns to all projects; opening another project shows the right clips
 
+## Canon and Nikon cards (needs real cards)
+
+- [ ] Canon card is labelled "Canon Card"; the number of clips matches the camera, for each recording format used
+- [ ] Canon RAW (`.CRM`) and MXF clips copy and verify; note whether they preview, with and without Pro Video Formats
+- [ ] Nikon card is labelled "Nikon Card"; MOV and MP4 clips copy, play and get a thumbnail
+- [ ] Nikon N-RAW or R3D NE copies both the RAW file and its `.MP4` proxy, with matching names after Rename files
+- [ ] Shot times are right for both makes
+- [ ] A phone or drone card is labelled "Camera Card", not Canon
+
 ## Files left on the card
 
 - [ ] A card with photos, audio or RAW video shows an orange "will not be copied" card with correct counts
 - [ ] A plain Sony card shows only camera data files and proxies, without a warning
-- [ ] An AVCHD card lists its video folder as not scanned if no clips are found
+- [ ] An AVCHD card without a Sony `M4ROOT` folder offers its `.MTS` recordings as clips
 - [ ] After ingest, the library shows the reminder; Dismiss hides it after reopening too
 - [ ] With "Also copy photos, audio and other files" on, they arrive in `Other Files` in their card layout and open correctly
 - [ ] Cancel while other files are copying, then Resume; all of them finish
@@ -151,6 +160,8 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] Apply Suggested Ratings only changes unrated clips
 
 ## Persistence
+
+- [ ] Copy a finished project folder to another drive in Finder, open the copy and rate a clip; the original project does not change
 
 - [ ] Close project
 - [ ] Reopen project
