@@ -4,6 +4,7 @@ struct HomeView: View {
   @EnvironmentObject var settings: AppSettings
   @StateObject var vm = HomeViewModel()
   let openProject: (ClipVaultProject) -> Void
+  @AppStorage(ViewMode.storageKey) private var viewModeRaw = ViewMode.simple.rawValue
 
   var body: some View {
     ScrollView {
@@ -51,6 +52,11 @@ struct HomeView: View {
           LogoMarkView(size: 34)
           Text(AppBrand.appName).font(.system(size: 17, weight: .bold))
           Spacer()
+          // This screen is the same in both views, so say what the switch does.
+          Text(viewModeRaw == ViewMode.full.rawValue ? "Every control when copying and reviewing" : "Only what you need when copying and reviewing")
+            .font(.callout)
+            .foregroundStyle(Color.brandMuted)
+            .lineLimit(1)
           ViewModePicker()
         }
         Spacer(minLength: 0)

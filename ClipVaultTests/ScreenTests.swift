@@ -71,6 +71,37 @@ final class ScreenTests: XCTestCase {
     }
   }
 
+  /// Flips the switch in one open window, at the smallest size the window allows.
+  func testSwitchingViewsKeepsTheLibraryInsideItsWindow() throws {
+    UserDefaults.standard.set(ViewMode.simple.rawValue, forKey: ViewMode.storageKey)
+    let vm = LibraryViewModel(project: try makeProject("Worship service"))
+    let size = NSSize(width: 1100, height: 720)
+    let host = NSHostingView(
+      rootView: LibraryView(viewModel: vm, openProject: { _ in }, goHome: {})
+        .environmentObject(AppSettings()).frame(width: size.width, height: size.height))
+    let window = NSWindow(
+      contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: size), styleMask: [.borderless],
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    window.orderFrontRegardless()
+    defer { window.close() }
+
+    for mode in [ViewMode.simple, .full, .simple, .full] {
+      UserDefaults.standard.set(mode.rawValue, forKey: ViewMode.storageKey)
+      RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+      host.layoutSubtreeIfNeeded()
+      let split = try XCTUnwrap(firstSplitView(in: host))
+      XCTAssertEqual(split.arrangedSubviews.count, mode == .full ? 3 : 1)
+      XCTAssertLessThanOrEqual(split.frame.width, size.width, "\(mode.rawValue) view is cut off")
+    }
+  }
+
+  private func firstSplitView(in view: NSView) -> NSSplitView? {
+    if let split = view as? NSSplitView { return split }
+    return view.subviews.lazy.compactMap { self.firstSplitView(in: $0) }.first
+  }
+
   func testRatingAndTakes() throws {
     let vm = LibraryViewModel(project: try makeProject("Worship service"))
     try draw(SuggestedRatingsView(vm: vm), "ratings")

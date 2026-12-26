@@ -23,13 +23,12 @@ struct LibraryView: View {
   var body: some View {
     VStack(spacing: 0) {
       header
+      if !isSimple { fullControls }
       Divider().overlay(Color.brandLine)
       content
     }
     .background(Color.brandPage)
-    .toolbar {
-      if isSimple { simpleToolbar } else { libraryToolbar }
-    }
+    .toolbar { projectToolbar }
     .onAppear {
       if isSimple { showAllClips() }
       viewModel.checkPicturesAfterIngestIfNeeded()
@@ -73,6 +72,8 @@ struct LibraryView: View {
       viewModel: viewModel, showingPreview: $showingPreview, playsInWindow: isSimple || showsViewer))
   }
 
+  /// The three minimum widths have to fit in the window's own minimum (1100),
+  /// or Full view is cut off at both sides.
   private var content: some View {
     HSplitView {
       if !isSimple {
@@ -103,16 +104,16 @@ struct LibraryView: View {
         if isSimple || showsViewer {
           ReviewView(vm: viewModel, isSimple: isSimple)
             .background(KeyboardShortcutCatcher { _ in false }.frame(width: 0, height: 0))
-            .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
         } else {
           ClipGridView(vm: viewModel)
-            .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
         }
       }
-      .frame(minWidth: 650, maxWidth: .infinity)
+      .frame(minWidth: 560, maxWidth: .infinity)
       if !isSimple, viewModel.inspectorVisible {
         ClipInspectorView(clip: viewModel.selectedClip, vm: viewModel)
-          .frame(minWidth: 300, idealWidth: 340, maxWidth: 390)
+          .frame(minWidth: 320, idealWidth: 340, maxWidth: 390)
       }
     }
   }
@@ -163,8 +164,11 @@ struct LibraryView: View {
     .padding(.vertical, 11)
   }
 
+  /// The same items in both views. macOS rebuilds the whole toolbar when its
+  /// items change, which made switching views visibly slow, so controls that
+  /// only Full view has belong in `fullControls`.
   @ToolbarContentBuilder
-  private var simpleToolbar: some ToolbarContent {
+  private var projectToolbar: some ToolbarContent {
     ToolbarItemGroup {
       Button { goHome() } label: { Label("Home", systemImage: "house") }
         .help("Close this project and return to all projects")
@@ -172,6 +176,7 @@ struct LibraryView: View {
       Button { NewIngestWindowManager.shared.open(settings: settings, openProject: openProject) } label: {
         Label("Copy a Card", systemImage: "sdcard")
       }
+      .help("Copy a card into a new project")
     }
     ToolbarItemGroup {
       Button("Export Keeps…") { viewModel.copyToEditFolder(.keeps) }
@@ -179,145 +184,134 @@ struct LibraryView: View {
     }
   }
 
-  @ToolbarContentBuilder
-  private var libraryToolbar: some ToolbarContent {
-      ToolbarItemGroup {
-        Button { showingAssistants = true } label: {
-          Label("AI and Assistants", systemImage: "sparkles")
+  private var fullControls: some View {
+    HStack(spacing: 10) {
+      Picker("Filter", selection: $viewModel.filter) {
+        ForEach(["All Clips"] + viewModel.smartFolders, id: \.self) { filter in
+          Text(filter).tag(filter)
         }
       }
+      .labelsHidden()
+      .fixedSize()
+      .help("Show only some clips")
 
-      ToolbarItemGroup {
-        Button { goHome() } label: {
-          Label("Home", systemImage: "house")
-        }
-        .help("Close this project and return to all projects")
-        .disabled(viewModel.isCopying || viewModel.exportProgress != nil)
-
-        Button { NewIngestWindowManager.shared.open(settings: settings, openProject: openProject) } label: {
-          Label("New Ingest", systemImage: "tray.and.arrow.down.fill")
-        }
-        .buttonStyle(.borderedProminent)
-
-        Button { viewModel.revealProject() } label: {
-          Label("Open Library", systemImage: "folder")
-        }
-
-        Button { viewModel.reveal() } label: {
-          Label("Reveal in Finder", systemImage: "arrow.up.forward.app")
-        }
-
-        Button { viewModel.undoMove() } label: {
-          Label("Undo Last Move", systemImage: "arrow.uturn.backward")
+      Picker("Sort", selection: $viewModel.sortOption) {
+        ForEach(ClipSortOption.allCases) { option in
+          Text(option.rawValue).tag(option)
         }
       }
+      .labelsHidden()
+      .fixedSize()
+      .help("Sort clips by")
 
-      ToolbarItemGroup {
-        Label("Thumbnail Size", systemImage: "rectangle.grid.2x2")
-        Slider(value: $viewModel.thumbnailSize, in: 140...340)
-          .frame(width: 160)
+      iconButton(viewModel.sortAscending ? "Ascending" : "Descending",
+                 viewModel.sortAscending ? "arrow.up" : "arrow.down") { viewModel.sortAscending.toggle() }
+
+      if !showsViewer {
+        Slider(value: $viewModel.thumbnailSize, in: 140...340) { Text("Thumbnail Size") }
+          .labelsHidden()
+          .frame(width: 110)
+          .help("Thumbnail size")
       }
 
-      ToolbarItemGroup {
-        Picker("Filter", selection: $viewModel.filter) {
-          ForEach(["All Clips"] + viewModel.smartFolders, id: \.self) { filter in
-            Text(filter).tag(filter)
-          }
-        }
-        .pickerStyle(.menu)
+      Spacer(minLength: 0)
 
-        Picker("Sort", selection: $viewModel.sortOption) {
-          ForEach(ClipSortOption.allCases) { option in
-            Text(option.rawValue).tag(option)
-          }
-        }
-        .pickerStyle(.menu)
-
-        Toggle(isOn: $viewModel.sortAscending) {
-          Label(viewModel.sortAscending ? "Ascending" : "Descending", systemImage: "arrow.up.arrow.down")
-        }
-
-        Button { viewModel.inspectorVisible.toggle() } label: {
-          Label(viewModel.inspectorVisible ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
-        }
-
-        Menu("Batch") {
-          Button("Select All Visible (⌘A)") { viewModel.selectAllVisible() }
-          Button("Clear Multi-Selection (Esc)") { viewModel.clearMultiSelection() }
-          Divider()
-          Button("Mark selected as Keep") { viewModel.setStatus(.keep) }
-          Button("Mark selected as Maybe") { viewModel.setStatus(.maybe) }
-          Button("Mark selected as Reject") { viewModel.setStatus(.reject) }
-          Button("Clear rating") { viewModel.setStatus(.unrated) }
-          Menu("Set Rating") {
-            ForEach([5, 4, 3, 2, 1, 0], id: \.self) { value in
-              Button(value == 0 ? "0 — Unrated" : "\(value) \(String(repeating: "★", count: value))") {
-                viewModel.setRating(value)
-              }
-            }
-          }
-          Divider()
-          Menu("Add Tag") {
-            ForEach(viewModel.productionTags, id: \.self) { tag in
-              Button(tag) { viewModel.addProductionTagToSelection(tag) }
-            }
-            Divider()
-            Button("New Tag…") { showingNewTagPrompt = true }
-          }
-          Menu("Remove Tag") {
-            ForEach(viewModel.productionTagsInSelection, id: \.self) { tag in
-              Button(tag) { viewModel.removeProductionTagFromSelection(tag) }
-            }
-          }
-          Menu("Move to Folder") {
-            ForEach(viewModel.project.customFolders, id: \.self) { folder in
-              Button(folder) { viewModel.moveSelected(to: folder) }
-            }
-          }
-          Button("Batch Edit Metadata…") { showingBatchMetadata = true }
-          Button("Create Aliases…") { showingAliasPrompt = true }
-          Button("Reveal Aliases in Finder") { viewModel.revealAliases() }
-          Divider()
-          Button("Copy filenames to clipboard") { viewModel.copySelectedFilenames() }
-          Button("Reveal selected in Finder") { viewModel.reveal() }
-          Divider()
-          Button("Generate Missing Thumbnails") { viewModel.generateMissingThumbnails() }
-          Button("Regenerate Thumbnail for This Clip") { viewModel.regenerateThumbnailForSelectedClip() }
-          Button("Regenerate Thumbnails for Selected Clips") { viewModel.regenerateThumbnailsForSelectedClips() }
-          Divider()
-          Button("Find Duplicate Candidates") { viewModel.findDuplicateCandidates() }
-          Button("Apply Suggested Ratings to Unrated Clips") { viewModel.applySuggestedRatingsToUnrated() }
-        }
-
-        Menu("Export") {
-          Button("Copy Keeps to Edit Folder…") { viewModel.copyToEditFolder(.keeps) }
-          Button("Copy Keep + Maybe to Edit Folder…") { viewModel.copyToEditFolder(.keepsAndMaybes) }
-          Button("Copy 4–5 Star Clips to Edit Folder…") { viewModel.copyToEditFolder(.fourPlusStars) }
-          Button("Copy Selected Clips to Folder…") { viewModel.copyToEditFolder(.selected) }
-          Divider()
-          Button("Export Clip Report CSV") { viewModel.exportClipReport(.allClips) }
-          Button("Export Keep List CSV") { viewModel.exportClipReport(.keeps) }
-          Button("Export Reject List CSV") { viewModel.exportClipReport(.rejects) }
-          Button("Export Verification Report CSV") { viewModel.exportClipReport(.verification) }
-          Button("Export Analysis Report CSV") { viewModel.exportClipReport(.analysis) }
-          Button("Export Project Metadata JSON") { viewModel.exportProjectMetadata() }
-          Divider()
-          Button("Analyze Locally") { viewModel.analyzeLocally() }
-          Divider()
-          Button("Reveal an Edit Folder in Finder…") { EditFolderHandoff.chooseFolderAndHandOff(to: nil) }
-          Button("Reveal Edit Folder + Open DaVinci Resolve…") {
-            EditFolderHandoff.chooseFolderAndHandOff(to: "com.blackmagic-design.DaVinciResolve")
-          }
-          Button("Reveal Edit Folder + Open Final Cut Pro…") {
-            EditFolderHandoff.chooseFolderAndHandOff(to: "com.apple.FinalCut")
-          }
-        }
-
-        Button { showingSettings = true } label: {
-          Label("Settings", systemImage: "gearshape")
-        }
+      batchMenu.fixedSize()
+      exportMenu.fixedSize()
+      iconButton("Undo Last Move", "arrow.uturn.backward") { viewModel.undoMove() }
+      iconButton("Open Library Folder", "folder") { viewModel.revealProject() }
+      iconButton("Reveal Clip in Finder", "arrow.up.forward.app") { viewModel.reveal() }
+      iconButton("AI and Assistants", "sparkles") { showingAssistants = true }
+      iconButton("Settings", "gearshape") { showingSettings = true }
+      iconButton(viewModel.inspectorVisible ? "Hide Inspector" : "Show Inspector", "sidebar.right") {
+        viewModel.inspectorVisible.toggle()
       }
     }
+    .tint(Color.brandText)
+    .padding(.horizontal, 18)
+    .padding(.bottom, 10)
+  }
+
+  private func iconButton(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) { Label(title, systemImage: icon).labelStyle(.iconOnly).frame(width: 18) }
+      .help(title)
+  }
+
+  private var batchMenu: some View {
+    Menu("Batch") {
+      Button("Select All Visible (⌘A)") { viewModel.selectAllVisible() }
+      Button("Clear Multi-Selection (Esc)") { viewModel.clearMultiSelection() }
+      Divider()
+      Button("Mark selected as Keep") { viewModel.setStatus(.keep) }
+      Button("Mark selected as Maybe") { viewModel.setStatus(.maybe) }
+      Button("Mark selected as Reject") { viewModel.setStatus(.reject) }
+      Button("Clear rating") { viewModel.setStatus(.unrated) }
+      Menu("Set Rating") {
+        ForEach([5, 4, 3, 2, 1, 0], id: \.self) { value in
+          Button(value == 0 ? "0 — Unrated" : "\(value) \(String(repeating: "★", count: value))") {
+            viewModel.setRating(value)
+          }
+        }
+      }
+      Divider()
+      Menu("Add Tag") {
+        ForEach(viewModel.productionTags, id: \.self) { tag in
+          Button(tag) { viewModel.addProductionTagToSelection(tag) }
+        }
+        Divider()
+        Button("New Tag…") { showingNewTagPrompt = true }
+      }
+      Menu("Remove Tag") {
+        ForEach(viewModel.productionTagsInSelection, id: \.self) { tag in
+          Button(tag) { viewModel.removeProductionTagFromSelection(tag) }
+        }
+      }
+      Menu("Move to Folder") {
+        ForEach(viewModel.project.customFolders, id: \.self) { folder in
+          Button(folder) { viewModel.moveSelected(to: folder) }
+        }
+      }
+      Button("Batch Edit Metadata…") { showingBatchMetadata = true }
+      Button("Create Aliases…") { showingAliasPrompt = true }
+      Button("Reveal Aliases in Finder") { viewModel.revealAliases() }
+      Divider()
+      Button("Copy filenames to clipboard") { viewModel.copySelectedFilenames() }
+      Button("Reveal selected in Finder") { viewModel.reveal() }
+      Divider()
+      Button("Generate Missing Thumbnails") { viewModel.generateMissingThumbnails() }
+      Button("Regenerate Thumbnail for This Clip") { viewModel.regenerateThumbnailForSelectedClip() }
+      Button("Regenerate Thumbnails for Selected Clips") { viewModel.regenerateThumbnailsForSelectedClips() }
+      Divider()
+      Button("Find Duplicate Candidates") { viewModel.findDuplicateCandidates() }
+      Button("Apply Suggested Ratings to Unrated Clips") { viewModel.applySuggestedRatingsToUnrated() }
+    }
+  }
+
+  private var exportMenu: some View {
+    Menu("Export") {
+      Button("Copy Keeps to Edit Folder…") { viewModel.copyToEditFolder(.keeps) }
+      Button("Copy Keep + Maybe to Edit Folder…") { viewModel.copyToEditFolder(.keepsAndMaybes) }
+      Button("Copy 4–5 Star Clips to Edit Folder…") { viewModel.copyToEditFolder(.fourPlusStars) }
+      Button("Copy Selected Clips to Folder…") { viewModel.copyToEditFolder(.selected) }
+      Divider()
+      Button("Export Clip Report CSV") { viewModel.exportClipReport(.allClips) }
+      Button("Export Keep List CSV") { viewModel.exportClipReport(.keeps) }
+      Button("Export Reject List CSV") { viewModel.exportClipReport(.rejects) }
+      Button("Export Verification Report CSV") { viewModel.exportClipReport(.verification) }
+      Button("Export Analysis Report CSV") { viewModel.exportClipReport(.analysis) }
+      Button("Export Project Metadata JSON") { viewModel.exportProjectMetadata() }
+      Divider()
+      Button("Analyze Locally") { viewModel.analyzeLocally() }
+      Divider()
+      Button("Reveal an Edit Folder in Finder…") { EditFolderHandoff.chooseFolderAndHandOff(to: nil) }
+      Button("Reveal Edit Folder + Open DaVinci Resolve…") {
+        EditFolderHandoff.chooseFolderAndHandOff(to: "com.blackmagic-design.DaVinciResolve")
+      }
+      Button("Reveal Edit Folder + Open Final Cut Pro…") {
+        EditFolderHandoff.chooseFolderAndHandOff(to: "com.apple.FinalCut")
+      }
+    }
+  }
 
   private func exportBanner(_ progress: ClipExportProgress) -> some View {
     HStack(spacing: 12) {

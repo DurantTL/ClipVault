@@ -125,25 +125,37 @@ struct KeyboardLegend: View {
   let autoAdvance: Bool
 
   var body: some View {
-    HStack(spacing: 14) {
-      Label("Space Preview", systemImage: "space")
-      Text("1–5 Rate (5★ Keep · 3★ Maybe · 1★ Reject)")
-      Text("0 Clear")
-      Text("←/→ Select")
-      Text("⌘-Click Add")
-      Text("⇧-Click Range")
-      Text("⌘A All")
-      Text("⌘R Reveal")
-      Text("Esc Close/Clear")
-      if autoAdvance {
-        Label("Auto-advance: On", systemImage: "forward.fill")
-          .foregroundStyle(Color.brandText)
-      }
+    ViewThatFits(in: .horizontal) {
+      row(showsAll: true)
+      row(showsAll: false)
     }
     .font(.caption)
     .foregroundStyle(.secondary)
     .padding(8)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(Color.brandPage)
+  }
+
+  private func row(showsAll: Bool) -> some View {
+    HStack(spacing: 14) {
+      Label("Space Preview", systemImage: "space")
+      Text(showsAll ? "1–5 Rate (5★ Keep · 3★ Maybe · 1★ Reject)" : "1–5 Rate")
+      Text("0 Clear")
+      Text("←/→ Select")
+      if showsAll {
+        Text("⌘-Click Add")
+        Text("⇧-Click Range")
+        Text("⌘A All")
+        Text("⌘R Reveal")
+        Text("Esc Close/Clear")
+      }
+      if autoAdvance {
+        Label("Auto-advance: On", systemImage: "forward.fill")
+          .foregroundStyle(Color.brandText)
+      }
+    }
+    .lineLimit(1)
+    .fixedSize()
+    .help("All shortcuts are in Help > Keyboard Shortcuts.")
   }
 }
