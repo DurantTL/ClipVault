@@ -59,12 +59,12 @@ final class SourceScannerTests: XCTestCase {
     try addFile("DCIM/100CANON/MVI_0001.THM")
     try addFile("DCIM/100CANON/MVI_0001.XML")
 
-    XCTAssertEqual(scanner.detectCardType(source: card), .canonDCF)
+    XCTAssertEqual(scanner.detectCardType(source: card), .canon)
     let videos = try scanner.scan(source: card, includeProxyFiles: false)
 
     XCTAssertEqual(videos.map(\.relativePath), ["DCIM/100CANON/MVI_0001.MP4"],
-      "photo and sidecar formats must be ignored on Canon/DCF cards")
-    XCTAssertTrue(videos.allSatisfy { $0.cardType == DetectedCardType.canonDCF.rawValue })
+      "photo and sidecar formats must be ignored on Canon cards")
+    XCTAssertTrue(videos.allSatisfy { $0.cardType == DetectedCardType.canon.rawValue })
   }
 
   func testGenericRecursiveScanWithRelativePathsAndNaturalSort() throws {
@@ -198,7 +198,7 @@ final class SourceScannerTests: XCTestCase {
     try addFile("DCIM/100MSDCF/DSC0001.ARW", bytes: 200)
     try addFile("DCIM/100MSDCF/DSC0002.JPG", bytes: 100)
     try addFile("AUDIO/ZOOM0001.WAV")
-    try addFile("RED/A001.R3D")
+    try addFile("RED/A001.RDC/A001_001.R3D")
     try addFile("extra/clip.mov")
     try addFile("notes.txt")
     try addFile(".hidden")
@@ -215,7 +215,7 @@ final class SourceScannerTests: XCTestCase {
       "DCIM/100MSDCF/DSC0001.ARW": .photo,
       "DCIM/100MSDCF/DSC0002.JPG": .photo,
       "AUDIO/ZOOM0001.WAV": .audio,
-      "RED/A001.R3D": .unsupportedVideo,
+      "RED/A001.RDC/A001_001.R3D": .unsupportedVideo,
       "extra/clip.mov": .videoOutsideScan,
       "notes.txt": .other,
     ])
@@ -266,5 +266,71 @@ final class SourceScannerTests: XCTestCase {
       Set(result.filesToCopy.map(\.relativePath)),
       ["PRIVATE/M4ROOT/CLIP/C0001M01.XML", "DCIM/100MSDCF/DSC0001.ARW"])
     XCTAssertEqual(result.withoutCopiedFiles.files.map(\.category), [.proxy])
+  }
+
+  // MARK: - Canon and Nikon
+
+  func testCanonMoviesOutsideDCIMAreFound() throws {
+    try addFile("DCIM/100EOSR5/5E0A0001.CR3")
+    try addFile("DCIM/100EOSR5/5E0A0002.MP4")
+    try addFile("XFVC/REEL_0001/A_0001C001.MP4")
+    try addFile("CRM/REEL_0001/A_0001C002.CRM")
+    try addFile("CONTENTS/CLIPS001/A001C003.MXF")
+    try addFile("CONTENTS/CLIPS001/A001C003.XML")
+
+    XCTAssertEqual(scanner.detectCardType(source: card), .canon)
+    let videos = try scanner.scan(source: card, includeProxyFiles: false)
+    XCTAssertEqual(Set(videos.map(\.relativePath)), [
+      "DCIM/100EOSR5/5E0A0002.MP4",
+      "XFVC/REEL_0001/A_0001C001.MP4",
+      "CRM/REEL_0001/A_0001C002.CRM",
+      "CONTENTS/CLIPS001/A001C003.MXF",
+    ])
+    let left = scanner.leftovers(source: card, excluding: videos)
+    XCTAssertEqual(Set(left.files.map(\.category)), [.photo, .cameraData])
+  }
+
+  func testNikonRawAndItsProxyAreBothCopied() throws {
+    try addFile("DCIM/100NCZ_9/DSC_0001.NEV")
+    try addFile("DCIM/100NCZ_9/DSC_0001.MP4")
+    try addFile("DCIM/100NCZ_9/DSC_0002.MOV")
+    try addFile("DCIM/100NCZ_9/DSC_0003.NEF")
+    try addFile("CLIPDATA/CLIP/A001.R3D")
+
+    XCTAssertEqual(scanner.detectCardType(source: card), .nikon)
+    let videos = try scanner.scan(source: card, includeProxyFiles: false)
+    XCTAssertEqual(Set(videos.map { $0.url.lastPathComponent }), ["DSC_0001.NEV", "DSC_0001.MP4", "DSC_0002.MOV", "A001.R3D"])
+    XCTAssertEqual(scanner.leftovers(source: card, excluding: videos).files.map(\.category), [.photo])
+  }
+
+  func testAVCHDRecordingsAreFound() throws {
+    try addFile("DCIM/100CANON/IMG_0001.JPG")
+    try addFile("PRIVATE/AVCHD/BDMV/STREAM/00000.MTS")
+    try addFile("PRIVATE/AVCHD/BDMV/INDEX.BDM")
+
+    let videos = try scanner.scan(source: card, includeProxyFiles: false)
+    XCTAssertEqual(videos.map(\.relativePath), ["PRIVATE/AVCHD/BDMV/STREAM/00000.MTS"])
+    let left = scanner.leftovers(source: card, excluding: videos)
+    XCTAssertEqual(Set(left.files.map(\.category)), [.photo, .cameraData])
+  }
+
+  func testCameraMakerNeedsMoreThanADCIMFolder() throws {
+    let cases: [(String, DetectedCardType?)] = [
+      ("/Volumes/EOS_DIGITAL/DCIM/100CANON/MVI_0001.MP4", .canon),
+      ("/Volumes/CARD/DCIM/101EOSR6/A.MP4", .canon),
+      ("/Volumes/CARD/DCIM/100NIKON/DSC_0001.MOV", .nikon),
+      ("/Volumes/CARD/DCIM/100NZ_6/DSC_0001.MOV", .nikon),
+      ("/Volumes/CARD/DCIM/100ND850/DSC_0001.MOV", .nikon),
+      ("/Volumes/CARD/DCIM/100D3500/DSC_0001.MOV", .nikon),
+      ("/Volumes/CARD/DCIM/100MSDCF/A.MP4", nil),
+      ("/Volumes/CARD/DCIM/100APPLE/IMG_0001.MOV", nil),
+      ("/Volumes/CARD/DCIM/DJI_001/DJI_0001.MP4", nil),
+      ("/Volumes/Office/CRM/Customers/Demo.mp4", nil),
+    ]
+    for (path, expected) in cases {
+      XCTAssertEqual(SourceScanner.cameraMaker(ofPath: path), expected, path)
+    }
+    try addFile("DCIM/100APPLE/IMG_0001.MOV")
+    XCTAssertEqual(scanner.detectCardType(source: card), .camera)
   }
 }

@@ -39,4 +39,14 @@ final class GitHubUpdateCheckServiceTests: XCTestCase {
       "https://github.com/DurantTL/ClipVault/releases/download/v1.2.0/SlateBox-1.2.0.dmg"
     )
   }
+
+  func testOnlySecureGitHubPagesAreOpened() {
+    XCTAssertNotNil(GitHubReleaseDTO.trustedURL("https://github.com/DurantTL/ClipVault/releases"))
+    for bad in [
+      "http://github.com/a", "file:///Applications/Calculator.app", "https://github.com.example.com/a",
+      "https://github.com@example.com/a", "https://example.com/github.com", "",
+    ] {
+      XCTAssertNil(GitHubReleaseDTO.trustedURL(bad), bad)
+    }
+  }
 }

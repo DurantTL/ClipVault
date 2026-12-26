@@ -45,11 +45,19 @@ struct GitHubReleaseDTO: Decodable, Equatable {
 
   var preferredOpenURL: URL? {
     if let dmg = assets.first(where: { $0.name.lowercased().hasSuffix(".dmg") }),
-      let url = URL(string: dmg.browserDownloadURL)
+      let url = Self.trustedURL(dmg.browserDownloadURL)
     {
       return url
     }
-    return URL(string: htmlURL)
+    return Self.trustedURL(htmlURL)
+  }
+
+  /// The address comes from the network, so only a GitHub web page is opened.
+  static func trustedURL(_ raw: String) -> URL? {
+    guard let url = URL(string: raw), url.scheme?.lowercased() == "https",
+      url.host?.lowercased() == "github.com", url.user == nil
+    else { return nil }
+    return url
   }
 
   static func normalizeVersion(_ raw: String) -> String {

@@ -271,7 +271,9 @@ struct LocalAnalysisService {
     if ClipTagRules.isLongClip(clip) { tags.insert("Long Clip") }
     if ClipTagRules.isLargeFile(clip) { tags.insert("Large File") }
     if ClipTagRules.isSony(clip) { tags.insert("Sony") }
-    if clip.originalSourcePath.localizedCaseInsensitiveContains("/DCIM/") { tags.insert("Canon/DCF") }
+    // Older versions tagged every card with a DCIM folder as Canon.
+    tags.remove("Canon/DCF")
+    if let maker = ClipTagRules.canonOrNikon(clip) { tags.insert(maker) }
     for problem in clip.audioHealth?.problems ?? [] { tags.insert(problem.tag) }
     if clip.analysisStatus == .failed { tags.insert("Failed Analysis") }
     if clip.focusWarning { tags.insert("Possibly Out of Focus") }

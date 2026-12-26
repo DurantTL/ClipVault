@@ -127,4 +127,16 @@ final class FileMoveServiceTests: XCTestCase {
     XCTAssertTrue(originals.allSatisfy { FileManager.default.fileExists(atPath: $0) })
     XCTAssertNil(mover.lastMove)
   }
+
+  func testNeverMovesAFileFromOutsideTheProject() throws {
+    let outside = FileManager.default.temporaryDirectory.appendingPathComponent("card-\(UUID().uuidString).MP4")
+    try Data([1, 2, 3]).write(to: outside)
+    defer { try? FileManager.default.removeItem(at: outside) }
+    var clip = try makeClip(named: "A001.MP4")
+    clip.currentPath = outside.path
+
+    XCTAssertThrowsError(try FileMoveService().move(clip: &clip, to: "Sermon", projectFolder: projectFolder))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
+    XCTAssertEqual(clip.currentPath, outside.path)
+  }
 }

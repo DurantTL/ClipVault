@@ -1,5 +1,7 @@
 import AppKit
+import MediaToolbox
 import SwiftUI
+import VideoToolbox
 
 /// Tracks whether any text control is being edited so bare-key menu shortcuts
 /// (space, 0–5, arrows, escape) can be disabled while the user is typing.
@@ -43,6 +45,13 @@ final class TextEditingMonitor: ObservableObject {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+  func applicationWillFinishLaunching(_ notification: Notification) {
+    // Lets clips such as Canon MXF play when the Mac has Apple's Pro Video
+    // Formats or a camera maker's extension installed. Does nothing otherwise.
+    MTRegisterProfessionalVideoWorkflowFormatReaders()
+    VTRegisterProfessionalVideoWorkflowVideoDecoders()
+  }
+
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard CriticalWork.shared.isActive else { return .terminateNow }
     let alert = NSAlert()

@@ -86,6 +86,9 @@ final class MHLReportService {
     return clips.compactMap { clip in
       guard isEligible(clip, for: role) else { return nil }
       var entry = clip
+      // Clips moved in the library are listed where they are now; backups
+      // still have the original layout.
+      if role == .primary, !clip.relativePath.isEmpty { entry.destinationRelativePath = clip.relativePath }
       if let checksum = clip.destinationRecord(for: role)?.checksum, !checksum.isEmpty {
         entry.checksum = checksum
       }
