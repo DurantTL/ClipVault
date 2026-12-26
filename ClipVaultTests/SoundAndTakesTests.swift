@@ -218,6 +218,40 @@ final class SoundAndTakesTests: XCTestCase {
     XCTAssertEqual(findings.last?.text, "No sound track")
   }
 
+  func testSmallFacesInWideAndCrowdShotsAreNotAProblem() throws {
+    func faces(_ count: Int, small: Bool, score: Double) throws -> (ClipFinding, ClipSuggestion) {
+      var clip = filmed("A", minute: 0, 90, look: [1, 0, 0, 0])
+      clip.hasFaces = true
+      clip.maxFaceCount = count
+      clip.lowFaceVisibility = small
+      clip.faceVisibilityScore = score
+      let suggestion = try XCTUnwrap(clip.suggestion())
+      return (try XCTUnwrap(suggestion.findings.first { $0.title == "Faces" }), suggestion)
+    }
+    let (crowd, crowdSuggestion) = try faces(9, small: true, score: 100)
+    XCTAssertEqual(crowd.text, "Group shot")
+    XCTAssertEqual(crowd.level, .notJudged)
+    XCTAssertFalse(crowdSuggestion.strengths.contains("faces easy to see"), "Many tiny faces are not easy to see")
+    XCTAssertEqual(try faces(4, small: false, score: 52).0.text, "Group shot")
+    let (wide, wideSuggestion) = try faces(1, small: true, score: 20)
+    XCTAssertEqual(wide.text, "Small, wide shot")
+    XCTAssertEqual(wide.level, .notJudged)
+    XCTAssertEqual(
+      wideSuggestion.quality, try XCTUnwrap(filmed("B", minute: 0, 90, look: [1, 0, 0, 0]).suggestion()).quality,
+      accuracy: 0.001, "A wide shot counts the same as a shot without people")
+    XCTAssertEqual(try faces(1, small: false, score: 80).0.level, .good)
+  }
+
+  func testOldFaceWarningTagIsReplaced() {
+    var clip = makeClip("A", minute: 0)
+    clip.hasFaces = true
+    clip.lowFaceVisibility = true
+    clip.automaticTags = ["Low Face Visibility"]
+    let tags = LocalAnalysisService().tags(for: clip)
+    XCTAssertFalse(tags.contains("Low Face Visibility"))
+    XCTAssertTrue(tags.contains("Small Faces"))
+  }
+
   func testNewResultsSurviveSaving() throws {
     var clip = makeClip("A1", minute: 0)
     clip.audioHealth = health([tone(0.25)])

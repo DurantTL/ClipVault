@@ -332,7 +332,7 @@ extension Clip {
     note(priorities.steady, steady, good: "steady camera", bad: "shaky camera")
     let average = sections.map(\.brightness).reduce(0, +) / Double(sections.count)
     note(priorities.light, light, good: "good light", bad: average < 0.45 ? "too dark" : "too bright")
-    if priorities.faces, hasFaces, (faceVisibilityScore ?? 0) >= 60 { strengths.append("faces easy to see") }
+    if priorities.faces, hasFaces, !lowFaceVisibility, (faceVisibilityScore ?? 0) >= 60 { strengths.append("faces easy to see") }
 
     note(priorities.sound, soundScore, good: "clear sound", bad: "sound problem")
 

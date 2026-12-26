@@ -114,6 +114,8 @@ All notable changes to this project are documented here. The format follows
   published GitHub Release.
 
 ### Fixed
+- Small faces in wide and crowd shots are no longer marked as a problem. The right panel
+  says "Group shot" or "Small, wide shot", and the tag is now Small Faces.
 - Check All Clips only checked the selected clip. It now checks the whole project.
 - Clips checked by an older version no longer show their old shake result as if it were
   current. The right panel says so, shows progress while checking, and reports files it

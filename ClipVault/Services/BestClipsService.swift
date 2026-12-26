@@ -125,8 +125,17 @@ extension Clip {
       return ClipFinding(title: "Faces", icon: "person", level: .notJudged, text: "None found")
     }
     let score = faceVisibilityScore ?? 50
-    let level: ClipFinding.Level = lowFaceVisibility ? .problem : score >= 60 ? .good : .fair
-    let text = level == .problem ? "Hard to see" : level == .good ? "Easy to see" : "Partly visible"
+    // The score comes from how large faces are. Small ones are normal in a wide
+    // or crowd shot, so they are described and never counted as a problem.
+    let easyToSee = score >= 60 && !lowFaceVisibility
+    if !easyToSee, (maxFaceCount ?? 0) >= 3 {
+      return ClipFinding(title: "Faces", icon: "person.3", level: .notJudged, text: "Group shot")
+    }
+    if lowFaceVisibility {
+      return ClipFinding(title: "Faces", icon: "person", level: .notJudged, text: "Small, wide shot")
+    }
+    let level: ClipFinding.Level = easyToSee ? .good : .fair
+    let text = easyToSee ? "Easy to see" : "Partly visible"
     return ClipFinding(title: "Faces", icon: "person", level: level, text: text, score: faceVisibilityScore)
   }
 

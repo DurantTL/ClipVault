@@ -256,7 +256,7 @@ struct LocalAnalysisService {
   /// again, so a corrected result does not keep the old warning.
   static let pictureTags: Set<String> = [
     "Failed Analysis", "Possibly Out of Focus", "Sharp Clips", "Low Detail", "Faces", "Close Faces",
-    "Group Shots", "Low Face Visibility", "Face Partially Visible", "Possibly Shaky", "Stable Clips",
+    "Group Shots", "Small Faces", "Low Face Visibility", "Face Partially Visible", "Possibly Shaky", "Stable Clips",
     "High Motion", "Dark Clips", "Bright Clips", "Low Contrast", "Balanced Exposure", "Warm Color",
     "Cool Color", "Approx. WB", "White Balance Estimate Low Confidence",
   ]
@@ -280,7 +280,9 @@ struct LocalAnalysisService {
     if clip.hasFaces { tags.insert("Faces") }
     if clip.hasCloseFace { tags.insert("Close Faces") }
     if clip.possibleGroupShot { tags.insert("Group Shots") }
-    if clip.lowFaceVisibility { tags.insert("Low Face Visibility") }
+    // Older versions called this "Low Face Visibility", as if it were a fault.
+    tags.remove("Low Face Visibility")
+    if clip.lowFaceVisibility { tags.insert("Small Faces") }
     if clip.facePartiallyVisible { tags.insert("Face Partially Visible") }
     if clip.possiblyShaky { tags.insert("Possibly Shaky") }
     if clip.stabilityScore ?? 0 >= 75 { tags.insert("Stable Clips") }

@@ -33,7 +33,7 @@ final class LibraryFilterSortController {
     case "Recently Ingested": return clip.ingestDate.map { Calendar.current.dateComponents([.day], from: $0, to: Date()).day ?? 99 <= 7 } ?? false
     case "Failed Preview": return clip.previewUnavailable || clip.thumbnailPath == nil
     case "Canon/DCF": return clip.automaticTags.contains("Canon/DCF") || clip.originalSourcePath.localizedCaseInsensitiveContains("/DCIM/")
-    case "Possibly Out of Focus", "Faces", "Group Shots", "Close Faces", "Low Face Visibility", "Possibly Shaky", "Stable Clips", "High Motion", "Dark Clips", "Bright Clips", "Low Contrast", "Sharp Clips", "Balanced Exposure", "Warm Color", "Cool Color", "Approx. WB", "Failed Analysis":
+    case "Possibly Out of Focus", "Faces", "Group Shots", "Close Faces", "Small Faces", "Possibly Shaky", "Stable Clips", "High Motion", "Dark Clips", "Bright Clips", "Low Contrast", "Sharp Clips", "Balanced Exposure", "Warm Color", "Cool Color", "Approx. WB", "Failed Analysis":
       return clip.automaticTags.contains(filter)
     case "Social Candidates": return clip.isSocialClipCandidate
     case "Interviews": return clip.isInterview
