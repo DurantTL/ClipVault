@@ -9,7 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - The right panel lists the steadiest parts of a clip beside the shaky ones. A clip that is
-  shaky throughout shows its least shaky parts.
+  shaky throughout, or much the same throughout, still gets its worst and best moments.
+  Short clips are checked every two seconds from end to end.
 - Best Clips: a ranked short list of the best filmed clips, with reasons, one from each
   group of similar takes. Clips you rejected are left out, and nothing is rated until
   you choose.
