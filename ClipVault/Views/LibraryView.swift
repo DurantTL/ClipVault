@@ -192,7 +192,7 @@ struct LibraryView: View {
         }
       }
       .labelsHidden()
-      .frame(maxWidth: 170)
+      .fixedSize()
       .help("Show only some clips")
 
       Picker("Sort", selection: $viewModel.sortOption) {
@@ -201,7 +201,7 @@ struct LibraryView: View {
         }
       }
       .labelsHidden()
-      .frame(maxWidth: 170)
+      .fixedSize()
       .help("Sort clips by")
 
       iconButton(viewModel.sortAscending ? "Ascending" : "Descending",
@@ -227,6 +227,7 @@ struct LibraryView: View {
         viewModel.inspectorVisible.toggle()
       }
     }
+    .tint(Color.brandText)
     .padding(.horizontal, 18)
     .padding(.bottom, 10)
   }
