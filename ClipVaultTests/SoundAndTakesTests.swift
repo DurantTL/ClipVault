@@ -154,6 +154,67 @@ final class SoundAndTakesTests: XCTestCase {
     XCTAssertEqual(group.suggestedPick(in: project, suggestions: project.suggestions()), project.clips[0].id)
   }
 
+  // MARK: - Best clips and findings
+
+  private func filmed(_ name: String, minute: Double, _ score: Double, look: [Float]) -> Clip {
+    var clip = makeClip(name, minute: minute, look: look)
+    clip.analysisStatus = .complete
+    clip.sections = [
+      VideoSection(start: 0, end: 30, sharpness: score, steadiness: score, brightness: 0.45, clipped: 0)
+    ]
+    return clip
+  }
+
+  private func bestNames(_ clips: [Clip], count: Int = 10, excluding: Set<UUID> = []) -> [String] {
+    let project = ClipVaultProject(name: "T", projectFolderPath: "/tmp", clips: clips)
+    return BestClips.picks(in: project, count: count, excluding: excluding).compactMap { pick in
+      clips.first { $0.id == pick.clipID }?.currentFilename
+    }
+  }
+
+  func testBestClipsTakesOneFromEachGroupAndSkipsWeakClips() {
+    let clips = [
+      filmed("TAKE1", minute: 0, 80, look: [1, 0, 0, 0]),
+      filmed("TAKE2", minute: 1, 90, look: [1, 0, 0, 0]),
+      filmed("OTHER", minute: 60, 70, look: [0, 1, 0, 0]),
+      filmed("WEAK", minute: 120, 5, look: [0, 0, 1, 0]),
+      makeClip("UNCHECKED", minute: 180),
+    ]
+    XCTAssertEqual(bestNames(clips), ["TAKE2", "OTHER"])
+    XCTAssertEqual(bestNames(clips, count: 1), ["TAKE2"])
+    XCTAssertEqual(bestNames(clips, excluding: [clips[1].id]), ["TAKE1", "OTHER"])
+  }
+
+  func testBestClipsFollowsTheUsersDecisions() {
+    var clips = [
+      filmed("TAKE1", minute: 0, 60, look: [1, 0, 0, 0]),
+      filmed("TAKE2", minute: 1, 95, look: [1, 0, 0, 0]),
+      filmed("OTHER", minute: 60, 90, look: [0, 1, 0, 0]),
+    ]
+    clips[0].applyRating(4)
+    clips[2].applyRating(1)
+    XCTAssertEqual(bestNames(clips), ["TAKE1"])
+  }
+
+  func testBestClipsPrefersADifferentShotOverALookAlike() {
+    let clips = [
+      filmed("FIRST", minute: 0, 90, look: [1, 0, 0, 0]),
+      filmed("ALIKE", minute: 60, 88, look: [1, 0, 0, 0]),
+      filmed("DIFFERENT", minute: 120, 84, look: [0, 1, 0, 0]),
+    ]
+    XCTAssertEqual(bestNames(clips), ["FIRST", "DIFFERENT", "ALIKE"])
+  }
+
+  func testFindingsListProblemsFirst() throws {
+    var clip = filmed("A", minute: 0, 90, look: [1, 0, 0, 0])
+    clip.sections[0].steadiness = 10
+    clip.hasAudio = false
+    let findings = try XCTUnwrap(clip.suggestion()).findings
+    XCTAssertEqual(findings.map(\.title), ["Camera", "Focus", "Light", "Faces", "Sound"])
+    XCTAssertEqual(findings.first?.text, "Shaky")
+    XCTAssertEqual(findings.last?.text, "No sound track")
+  }
+
   func testNewResultsSurviveSaving() throws {
     var clip = makeClip("A1", minute: 0)
     clip.audioHealth = health([tone(0.25)])

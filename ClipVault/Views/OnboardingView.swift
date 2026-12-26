@@ -75,8 +75,7 @@ struct OnboardingView: View {
 
       HStack {
         Button("Skip") { finish() }
-          .buttonStyle(.plain)
-          .foregroundStyle(.secondary)
+          .buttonStyle(.brandLink)
         Spacer()
         if pageIndex > 0 {
           Button("Back") { pageIndex -= 1 }.buttonStyle(.brandSecondary)

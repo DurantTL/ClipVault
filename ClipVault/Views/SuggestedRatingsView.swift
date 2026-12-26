@@ -40,7 +40,9 @@ struct SuggestedRatingsView: View {
       }
       .padding(22)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      priorities
+      RatingPrioritiesPanel(
+        vm: vm,
+        note: "Change these and the suggestions update. They are advice only, and can be wrong about a shot you made soft, dark or shaky on purpose.")
     }
     .frame(minWidth: 960, idealWidth: 1080, minHeight: 620, idealHeight: 720)
     .buttonStyle(.brandSecondary)
@@ -64,12 +66,12 @@ struct SuggestedRatingsView: View {
         ProgressView().controlSize(.small)
         Button("Stop") { vm.cancelAnalysis() }
       } else if !unchecked.isEmpty {
-        Button("Check \(unchecked.count) clip\(unchecked.count == 1 ? "" : "s")") {
+        Button("Check \(unchecked.count) Clip\(unchecked.count == 1 ? "" : "s")") {
           vm.checkPictures(ids: unchecked.map(\.id))
         }
       }
       if !waiting.isEmpty {
-        Button("Accept all \(waiting.count)") {
+        Button("Accept All \(waiting.count)") {
           var ratings: [UUID: Int] = [:]
           for clip in waiting { ratings[clip.id] = changedStars[clip.id] ?? suggestions[clip.id]?.stars }
           vm.applyRatings(ratings)
@@ -95,7 +97,7 @@ struct SuggestedRatingsView: View {
     return HStack(spacing: 16) {
       ClipThumbnail(url: vm.existingThumbnailURL(for: clip))
         .frame(width: 160, height: 90)
-        .clipShape(RoundedRectangle(cornerRadius: 9))
+        .clipShape(RoundedRectangle(cornerRadius: BrandRadius.picture, style: .continuous))
       VStack(alignment: .leading, spacing: 5) {
         HStack(spacing: 10) {
           Text(clip.currentFilename).font(.headline).lineLimit(1).truncationMode(.middle)
@@ -113,7 +115,7 @@ struct SuggestedRatingsView: View {
             dismiss()
             vm.play(clip, from: best.lowerBound)
           }
-          .buttonStyle(.link)
+          .buttonStyle(.brandLink)
         }
       }
       Spacer(minLength: 8)
@@ -137,17 +139,19 @@ struct SuggestedRatingsView: View {
       }
     }
     .padding(12)
-    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: 14))
-    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.brandLine))
+    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous).strokeBorder(Color.brandLine))
   }
 
   private func starButtons(_ clip: Clip, stars: Int, locked: Bool) -> some View {
-    HStack(spacing: 4) {
+    HStack(spacing: 0) {
       ForEach(1...5, id: \.self) { value in
         Button { changedStars[clip.id] = value } label: {
           Image(systemName: value <= stars ? "star.fill" : "star")
             .font(.title3)
-            .foregroundStyle(value <= stars ? Color.orange : Color.secondary)
+            .foregroundStyle(value <= stars ? Color.brandStar : .brandEdge)
+            .frame(width: 24, height: 24)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(value) of 5 stars for \(clip.currentFilename)")
@@ -155,8 +159,14 @@ struct SuggestedRatingsView: View {
     }
     .disabled(locked)
   }
+}
 
-  private var priorities: some View {
+/// Which checks count for this project. Shared by Suggested Ratings and Best Clips.
+struct RatingPrioritiesPanel: View {
+  @ObservedObject var vm: LibraryViewModel
+  let note: String
+
+  var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("What matters for this project?").font(.title3.bold())
       Toggle("Sharp picture", isOn: priority(\.sharp))
@@ -166,7 +176,7 @@ struct SuggestedRatingsView: View {
       Divider()
       Text("Extra").font(.headline)
       Toggle("Clear sound", isOn: priority(\.sound))
-      Text("Change these and the suggestions update. They are advice only, and can be wrong about a shot you made soft, dark or shaky on purpose.")
+      Text(note)
         .font(.callout)
         .foregroundStyle(.secondary)
       Spacer()

@@ -52,6 +52,6 @@ struct CardContainer<Content: View>: View {
   var body: some View {
     content
       .padding(16)
-      .background(Color.brandPale, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .background(Color.brandPale, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
   }
 }

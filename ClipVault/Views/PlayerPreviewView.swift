@@ -28,6 +28,7 @@ struct PlayerPreviewView: View {
         Button("Close", action: onClose)
           .keyboardShortcut(.escape)
       }
+      .buttonStyle(.brandSecondary)
       .padding()
 
       if let clip {

@@ -14,13 +14,14 @@ struct ClipCardView: View {
     VStack(alignment: .leading, spacing: 10) {
       ZStack(alignment: .bottomLeading) {
         thumbnail
-          .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .clipShape(RoundedRectangle(cornerRadius: BrandRadius.picture, style: .continuous))
 
         LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .center, endPoint: .bottom)
-          .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .clipShape(RoundedRectangle(cornerRadius: BrandRadius.picture, style: .continuous))
 
         StatusBadge(status: clip.cullStatus)
           .padding(8)
+          .opacity(hovering ? 0 : 1)
 
         VStack {
           HStack {
@@ -29,14 +30,19 @@ struct ClipCardView: View {
           }
           Spacer()
           if hovering {
-            HStack {
-              Button("Preview", systemImage: "play.fill", action: preview)
-                .buttonStyle(.borderedProminent)
-                .disabled(!canPreview)
-              Spacer()
-              quickButton("5★", 5)
-              quickButton("3★", 3)
-              quickButton("1★", 1)
+            // The smallest cards only have room for Preview; the stars are below.
+            ViewThatFits(in: .horizontal) {
+              HStack(spacing: 4) {
+                previewButton
+                Spacer(minLength: 4)
+                quickButton("5★", 5)
+                quickButton("3★", 3)
+                quickButton("1★", 1)
+              }
+              HStack {
+                previewButton
+                Spacer(minLength: 0)
+              }
             }
             .padding(8)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -76,10 +82,10 @@ struct ClipCardView: View {
     .padding(10)
     .background(hovering || selected ? Color.brandPale : .brandPage)
     .overlay(
-      RoundedRectangle(cornerRadius: 18, style: .continuous)
+      RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
         .strokeBorder(selected ? Color.brandText : .brandLine, lineWidth: selected ? 3 : 1)
     )
-    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .clipShape(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
     .onHover { hovering = $0 }
   }
 
@@ -92,7 +98,7 @@ struct ClipCardView: View {
         .clipped()
     } else {
       ZStack {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        RoundedRectangle(cornerRadius: BrandRadius.picture, style: .continuous)
           .fill(Color.brandPale)
         VStack(spacing: 8) {
           Image(systemName: placeholderIcon)
@@ -132,15 +138,24 @@ struct ClipCardView: View {
   }
 
   private func quickButton(_ title: String, _ rating: Int) -> some View {
-    Button(title) { rate(rating) }
-      .buttonStyle(.bordered)
-      .controlSize(.small)
+    Button { rate(rating) } label: { Text(title).padding(.horizontal, -4) }
+      .buttonStyle(.brandCompact)
+      .help("Rate \(rating) of 5")
+      .accessibilityLabel("Rate \(rating) of 5")
+  }
+
+  private var previewButton: some View {
+    Button("Preview", systemImage: "play.fill", action: preview)
+      .labelStyle(.iconOnly)
+      .buttonStyle(.brandCompactPrimary)
+      .disabled(!canPreview)
+      .help("Preview (Space)")
   }
 
   private func qualityColor(_ quality: Double) -> Color {
-    if quality >= 75 { return .green }
-    if quality >= 45 { return .orange }
-    return .red
+    if quality >= 75 { return .brandGood }
+    if quality >= 45 { return .brandWarning }
+    return .brandDanger
   }
 }
 
@@ -149,16 +164,24 @@ struct StarRatingView: View {
   var onRate: ((Int) -> Void)?
 
   var body: some View {
-    HStack(spacing: 2) {
+    HStack(spacing: 0) {
       ForEach(1...5, id: \.self) { star in
         Image(systemName: star <= rating ? "star.fill" : "star")
           .font(.caption)
-          .foregroundStyle(star <= rating ? Color.yellow : Color.secondary.opacity(0.5))
+          .foregroundStyle(star <= rating ? Color.brandStar : .brandEdge)
+          .frame(width: 16, height: 22)
+          .contentShape(Rectangle())
           .onTapGesture {
             // Clicking the current rating clears it back to unrated.
             onRate?(star == rating ? 0 : star)
           }
       }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Rating")
+    .accessibilityValue(rating == 0 ? "Unrated" : "\(rating) of 5")
+    .accessibilityAdjustableAction { direction in
+      onRate?(min(5, max(0, rating + (direction == .increment ? 1 : -1))))
     }
   }
 }
@@ -225,6 +248,6 @@ struct StatusBadge: View {
       .padding(.horizontal, 10)
       .padding(.vertical, 3)
       .foregroundStyle(status.ink)
-      .background(status.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+      .background(status.fill, in: RoundedRectangle(cornerRadius: BrandRadius.compact, style: .continuous))
   }
 }

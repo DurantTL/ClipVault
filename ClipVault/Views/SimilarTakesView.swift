@@ -56,7 +56,7 @@ struct SimilarTakesView: View {
         Button("Stop") { vm.cancelAnalysis() }
       } else if !vm.clipsNeedingAnalysis.isEmpty {
         let count = vm.clipsNeedingAnalysis.count
-        Button("Check \(count) clip\(count == 1 ? "" : "s")") { vm.checkPictures(ids: vm.clipsNeedingAnalysis) }
+        Button("Check \(count) Clip\(count == 1 ? "" : "s")") { vm.checkPictures(ids: vm.clipsNeedingAnalysis) }
       }
       if !vm.project.separatedClipIDs.isEmpty {
         Button("Restore Separated Clips") { vm.setSeparatedClips([]) }
@@ -75,7 +75,7 @@ struct SimilarTakesView: View {
             HStack(spacing: 10) {
               ClipThumbnail(url: first.flatMap { vm.existingThumbnailURL(for: $0) })
                 .frame(width: 80, height: 45)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .clipShape(RoundedRectangle(cornerRadius: BrandRadius.picture, style: .continuous))
               VStack(alignment: .leading, spacing: 2) {
                 Text("\(group.clipIDs.count) takes").bold()
                 Text(first?.effectiveShotTime?.formatted(date: .omitted, time: .shortened) ?? "")
@@ -91,7 +91,7 @@ struct SimilarTakesView: View {
             .padding(8)
             .background(
               group.id == selected.id ? Color.brandPale : .clear,
-              in: RoundedRectangle(cornerRadius: 10))
+              in: RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous))
             .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
@@ -109,11 +109,11 @@ struct SimilarTakesView: View {
     let undecided = takes.filter { $0.cullStatus == .unrated }
     return VStack(spacing: 14) {
       ZStack {
-        RoundedRectangle(cornerRadius: 12).fill(.black)
+        RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous).fill(.black)
         if player.player == nil {
           Text("Choose a take below to play it").foregroundStyle(.white)
         } else {
-          AVPlayerViewRepresented(player: player.player).clipShape(RoundedRectangle(cornerRadius: 12))
+          AVPlayerViewRepresented(player: player.player).clipShape(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
         }
       }
       .frame(minHeight: 240, maxHeight: .infinity)
@@ -154,10 +154,10 @@ struct SimilarTakesView: View {
       Button { play(take) } label: {
         ClipThumbnail(url: vm.existingThumbnailURL(for: take))
           .frame(width: 200, height: 112)
-          .clipShape(RoundedRectangle(cornerRadius: 9))
+          .clipShape(RoundedRectangle(cornerRadius: BrandRadius.picture, style: .continuous))
           .overlay(
-            RoundedRectangle(cornerRadius: 9)
-              .stroke(playingID == take.id ? Color.brandText : .clear, lineWidth: 3))
+            RoundedRectangle(cornerRadius: BrandRadius.picture, style: .continuous)
+              .strokeBorder(playingID == take.id ? Color.brandText : .clear, lineWidth: 3))
       }
       .buttonStyle(.plain)
       .accessibilityLabel("Play take \(number), \(take.currentFilename)")
@@ -182,14 +182,14 @@ struct SimilarTakesView: View {
         Button("Keep") { vm.applyRatings([take.id: max(4, take.rating)]) }
           .buttonStyle(.brand)
           .disabled(take.cullStatus == .keep)
-        Button("Remove") { vm.setSeparatedClips(vm.project.separatedClipIDs + [take.id]) }
+        Button("Not a Take") { vm.setSeparatedClips(vm.project.separatedClipIDs + [take.id]) }
           .help("Take this clip out of the group. The clip itself is not changed.")
       }
     }
     .frame(width: 200, alignment: .leading)
     .padding(10)
-    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: 12))
-    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.brandLine))
+    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous).strokeBorder(Color.brandLine))
   }
 
   private func clip(_ id: UUID) -> Clip? { vm.project.clips.first { $0.id == id } }

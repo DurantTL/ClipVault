@@ -13,28 +13,9 @@ struct ViewModePicker: View {
   @AppStorage(ViewMode.storageKey) private var modeRaw = ViewMode.simple.rawValue
 
   var body: some View {
-    HStack(spacing: 3) {
-      ForEach(ViewMode.allCases) { mode in
-        let isOn = mode.rawValue == modeRaw
-        Button { modeRaw = mode.rawValue } label: {
-          Text(mode.rawValue)
-            .font(.system(size: 14, weight: .bold))
-            .foregroundStyle(isOn ? Color.white : .brandInk)
-            .padding(.horizontal, 16)
-            .frame(height: 30)
-            .background(isOn ? Color.brandTeal : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-      }
-    }
-    .padding(3)
-    .background(Color.brandPale, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.brandLine))
-    .fixedSize()
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("View")
+    BrandSegmented(
+      label: "View", options: ViewMode.allCases.map { .init(value: $0.rawValue, title: $0.rawValue) },
+      selection: $modeRaw)
     .help("Simple shows only what you need. Full shows every control.")
   }
 }
@@ -52,14 +33,14 @@ struct LibrarySearchField: View {
       if !vm.searchText.isEmpty {
         Button("Clear search", systemImage: "xmark.circle.fill") { vm.searchText = "" }
           .labelStyle(.iconOnly)
-          .buttonStyle(.plain)
-          .foregroundStyle(.secondary)
+          .buttonStyle(.brandLink)
       }
     }
     .padding(.horizontal, 10)
     .frame(height: 36)
-    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: 10))
-    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brandLine, lineWidth: 1.5))
+    .background(Color.brandPage, in: RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous).strokeBorder(Color.brandEdge, lineWidth: 1.5))
   }
 }
 
@@ -121,7 +102,7 @@ struct ReviewView: View {
 
   @ViewBuilder private var picture: some View {
     ZStack(alignment: .topLeading) {
-      RoundedRectangle(cornerRadius: 14).fill(.black)
+      RoundedRectangle(cornerRadius: BrandRadius.card).fill(.black)
       if let clip {
         if let message = player.errorMessage ?? (vm.canPreview(clip) ? nil : vm.previewFailureMessage(for: clip)) {
           ContentUnavailableView("Could not preview this clip.", systemImage: "video.slash", description: Text(message))
@@ -129,7 +110,7 @@ struct ReviewView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
           AVPlayerViewRepresented(player: player.player)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .clipShape(RoundedRectangle(cornerRadius: BrandRadius.card))
         }
         StatusBadge(status: clip.cullStatus).padding(12)
       } else {
@@ -159,13 +140,13 @@ struct ReviewView: View {
       }
       .frame(maxWidth: .infinity, minHeight: isSimple ? 74 : 48)
       .foregroundStyle(status.ink)
-      .background(status.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .background(status.fill, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
       .overlay {
         if clip?.cullStatus == status {
-          RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.brandInk, lineWidth: 3)
+          RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous).strokeBorder(Color.brandInk, lineWidth: 3)
         }
       }
-      .contentShape(RoundedRectangle(cornerRadius: 14))
+      .contentShape(RoundedRectangle(cornerRadius: BrandRadius.card))
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(clip?.cullStatus == status ? .isSelected : [])
@@ -218,15 +199,15 @@ private struct FilmstripItem: View {
     VStack(spacing: 4) {
       ClipThumbnail(url: vm.existingThumbnailURL(for: clip))
         .frame(width: 104, height: 59)
-        .clipShape(RoundedRectangle(cornerRadius: 7))
+        .clipShape(RoundedRectangle(cornerRadius: BrandRadius.compact, style: .continuous))
         .overlay(
-          RoundedRectangle(cornerRadius: 7)
-            .stroke(selected ? Color.brandText : .clear, lineWidth: 3))
+          RoundedRectangle(cornerRadius: BrandRadius.compact, style: .continuous)
+            .strokeBorder(selected ? Color.brandText : .clear, lineWidth: 3))
       Text(clip.cullStatus.label)
         .font(.caption.bold())
         .foregroundStyle(clip.cullStatus.ink)
         .frame(width: 104, height: 20)
-        .background(clip.cullStatus.fill, in: RoundedRectangle(cornerRadius: 6))
+        .background(clip.cullStatus.fill, in: RoundedRectangle(cornerRadius: BrandRadius.compact, style: .continuous))
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(clip.currentFilename), \(clip.cullStatus.label)")

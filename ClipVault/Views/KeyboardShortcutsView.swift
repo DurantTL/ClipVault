@@ -44,7 +44,7 @@ struct KeyboardShortcutsView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text("Keyboard Shortcuts")
-        .font(.title2.bold())
+        .font(.brand(24))
         .padding(.bottom, 16)
 
       ScrollView {
@@ -72,11 +72,13 @@ struct KeyboardShortcutsView: View {
       HStack {
         Spacer()
         Button("Done") { dismiss() }
+          .buttonStyle(.brand)
           .keyboardShortcut(.defaultAction)
       }
       .padding(.top, 16)
     }
     .padding(28)
     .frame(width: 480, height: 520)
+    .background(Color.brandPage)
   }
 }

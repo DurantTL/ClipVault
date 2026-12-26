@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Best Clips: a ranked short list of the best filmed clips, with reasons, one from each
+  group of similar takes. Clips you rejected are left out, and nothing is rated until
+  you choose.
 - A new look on every screen, in light and dark: one teal palette that matches the
   app icon, clearer headings and larger main buttons. "Standard" is a new accent
   color and the default; a color you chose in Settings is kept.
@@ -45,6 +48,16 @@ All notable changes to this project are documented here. The format follows
   dismissed, so nothing is forgotten before a card is formatted.
 
 ### Changed
+- The camera shake check follows the background instead of people, and now finds slow sway,
+  tilting and single bumps. It watches three seconds at a time instead of 0.6, looks at more
+  places in long clips, and names the parts that shake. Clips checked before need checking again.
+- Every button uses one design in three sizes, with a clear outline, a response to the
+  pointer, and a readable label when it is disabled. Corners, stars and status colors
+  match across screens, and Settings uses the same cards and tabs as the rest of the app.
+- Pause and Resume are one button, media checks start from one place instead of three,
+  and the selection buttons in Full New Ingest wrap instead of running off the edge.
+- The inspector shows the check results right under the rating, in plain words with
+  problems first. The numbers are under Measurements, and every card can be folded.
 - Switching between Simple and Full is faster. The toolbar now has the same buttons in
   both views, and Filter, Sort, thumbnail size, Batch, Export, Undo, Settings and the
   other Full controls are in a row under the project name.
@@ -98,6 +111,8 @@ All notable changes to this project are documented here. The format follows
   published GitHub Release.
 
 ### Fixed
+- Settings opened from a project has a Done button and closes with Esc. There was no
+  way out of it before.
 - Ratings, tags and notes changed during Resume, Retry Backups or local analysis
   are no longer overwritten when that work finishes.
 - Preflight keeps clips selected when they reuse a filename but have a different

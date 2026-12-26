@@ -106,10 +106,120 @@ final class ScreenTests: XCTestCase {
     let vm = LibraryViewModel(project: try makeProject("Worship service"))
     try draw(SuggestedRatingsView(vm: vm), "ratings")
     try draw(SimilarTakesView(vm: vm), "takes")
+    try draw(BestClipsView(vm: vm), "best")
     try draw(OnboardingView(finish: {}), "welcome", size: NSSize(width: 560, height: 500))
   }
 
+  func testButtonsInEveryState() throws {
+    func row(_ name: String, _ first: BrandButtonStyle, _ second: BrandButtonStyle) -> some View {
+      HStack(spacing: 12) {
+        Text(name).frame(width: 80, alignment: .leading)
+        Button("Copy a Card") {}.buttonStyle(first)
+        Button("Copy a Card") {}.buttonStyle(first).disabled(true)
+        Button("Cancel") {}.buttonStyle(second)
+        Button("Cancel") {}.buttonStyle(second).disabled(true)
+      }
+    }
+    let sheet = VStack(alignment: .leading, spacing: 20) {
+      ForEach([Color.brandPage, .brandPale], id: \.self) { page in
+        VStack(alignment: .leading, spacing: 14) {
+          row("Large", .brandLarge, .brandSecondaryLarge)
+          row("Regular", .brand, .brandSecondary)
+          row("Compact", .brandCompactPrimary, .brandCompact)
+          HStack(spacing: 12) {
+            BrandMenu(title: "Sort: Shot Time") { Button("Name") {} }
+            BrandMenu(title: "Top 10", size: .regular) { Button("Top 5") {} }
+            BrandSegmented(
+              label: "Layout", options: [.init(value: 0, title: "Grid"), .init(value: 1, title: "Viewer")],
+              selection: .constant(0))
+            Button("7:40 to 8:22", systemImage: "play.fill") {}.buttonStyle(.brandLink)
+          }
+        }
+        .padding(20)
+        .background(page)
+      }
+    }
+    try draw(sheet.background(Color.brandPage), "buttons", size: NSSize(width: 900, height: 620))
+  }
+
+  func testDialogs() throws {
+    let vm = LibraryViewModel(project: try makeProject("Worship service"))
+    vm.selectedClipIDs = Set(vm.project.clips.prefix(3).map(\.id))
+    try draw(KeyboardShortcutsView(), "shortcuts", size: NSSize(width: 480, height: 520))
+    try draw(BatchMetadataView(vm: vm), "batch", size: NSSize(width: 460, height: 560))
+    try draw(AssistantsView(vm: vm), "assistants", size: NSSize(width: 1020, height: 680))
+    UserDefaults.standard.set(ViewMode.full.rawValue, forKey: ViewMode.storageKey)
+    try draw(
+      LibraryView(viewModel: vm, openProject: { _ in }, goHome: {}), "library-smallest",
+      size: NSSize(width: 1100, height: 720))
+  }
+
+  func testSettingsPages() throws {
+    let key = "settingsSelectedTab"
+    let saved = UserDefaults.standard.object(forKey: key)
+    defer { UserDefaults.standard.set(saved, forKey: key) }
+    for page in ["ingest", "performance", "appearance"] {
+      UserDefaults.standard.set(page, forKey: key)
+      try draw(SettingsSheet(close: {}), "settings-\(page)", size: NSSize(width: 900, height: 760))
+    }
+  }
+
+  /// Outlines need 3 to 1 against what is behind them, and text 4.5 to 1.
+  func testButtonEdgesAndLabelsStandOut() throws {
+    func luminance(_ color: Color, _ look: NSAppearance.Name) throws -> Double {
+      var parts: [Double] = []
+      try XCTUnwrap(NSAppearance(named: look)).performAsCurrentDrawingAppearance {
+        if let rgb = NSColor(color).usingColorSpace(.sRGB) {
+          parts = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].map {
+            let value = Double($0)
+            return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+          }
+        }
+      }
+      XCTAssertEqual(parts.count, 3)
+      guard parts.count == 3 else { return 0 }
+      return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+    }
+    let pairs: [(String, Color, Color, Double)] = [
+      ("outline on page", .brandEdge, .brandPage, 3), ("outline on panel", .brandEdge, .brandPale, 3),
+      ("stars", .brandStar, .brandPage, 3), ("main button", .white, .brandTeal, 4.5),
+      ("other button", .brandInk, .brandPage, 4.5), ("disabled button", .brandMuted, .brandLine, 4.5),
+      ("link", .brandText, .brandPale, 4.5), ("good", .brandGood, .brandPale, 4.5),
+      ("warning", .brandWarning, .brandPale, 4.5), ("error", .brandDanger, .brandPale, 4.5),
+    ]
+    for look in [NSAppearance.Name.aqua, .darkAqua] {
+      for (name, front, back, needed) in pairs {
+        let a = try luminance(front, look)
+        let b = try luminance(back, look)
+        XCTAssertGreaterThanOrEqual((max(a, b) + 0.05) / (min(a, b) + 0.05), needed, "\(name), \(look.rawValue)")
+      }
+    }
+  }
+
   // MARK: - What the result screen says
+
+  func testSettingsOpenedFromAProjectCanBeClosed() throws {
+    try draw(SettingsSheet(close: {}), "settings", size: NSSize(width: 900, height: 760))
+
+    var closed = false
+    let window = NSWindow(
+      contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 760), styleMask: [.titled],
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = NSHostingView(
+      rootView: SettingsSheet(close: { closed = true }).environmentObject(AppSettings()))
+    window.orderFrontRegardless()
+    RunLoop.current.run(until: Date().addingTimeInterval(1))
+    let escape = try XCTUnwrap(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+        context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53))
+    _ = window.performKeyEquivalent(with: escape)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+    window.contentView = nil
+    window.close()
+    XCTAssertTrue(closed, "Esc should press Done")
+  }
 
   func testResultNeverClaimsMoreThanWasChecked() throws {
     var project = try makeProject("Worship service")

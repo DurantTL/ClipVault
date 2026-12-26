@@ -13,7 +13,7 @@ struct BatchMetadataView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text("Batch Edit \(vm.selectionCount) Clip\(vm.selectionCount == 1 ? "" : "s")")
-        .font(.title3.bold())
+        .font(.brand(22))
         .padding()
       Divider()
       Form {
@@ -48,18 +48,20 @@ struct BatchMetadataView: View {
       HStack {
         Spacer()
         Button("Cancel") { dismiss() }
+          .buttonStyle(.brandSecondary)
           .keyboardShortcut(.cancelAction)
         Button("Apply to \(vm.selectionCount)") {
           vm.applyBatchMetadata(edit)
           dismiss()
         }
         .keyboardShortcut(.defaultAction)
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.brand)
         .disabled(vm.selectionCount == 0)
       }
       .padding()
     }
     .frame(width: 460, height: 560)
+    .background(Color.brandPage)
   }
 
   private func flagPicker(_ title: String, _ action: Binding<BatchMetadataEdit.FlagAction>) -> some View {

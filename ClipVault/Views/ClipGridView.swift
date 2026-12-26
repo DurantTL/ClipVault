@@ -63,8 +63,9 @@ struct ClipGridView: View {
       Label("\(vm.selectedClipIDs.count) clips selected", systemImage: "checkmark.circle.fill")
         .font(.caption.bold())
       Spacer()
-      Button("Clear Selection (Esc)") { vm.clearMultiSelection() }
-        .controlSize(.small)
+      Button("Clear Selection") { vm.clearMultiSelection() }
+        .buttonStyle(.brandCompact)
+        .help("Clear the selection (Esc)")
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 6)

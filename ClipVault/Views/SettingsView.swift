@@ -41,6 +41,29 @@ enum AppAccentColor: String, CaseIterable, Identifiable {
   }
 }
 
+/// Settings opened on top of a project. A sheet has no close button of its own,
+/// unlike the separate Settings window.
+struct SettingsSheet: View {
+  let close: () -> Void
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Text("Settings").font(.brand(28))
+        Spacer()
+        Button("Done", action: close)
+          .buttonStyle(.brand)
+          .keyboardShortcut(.cancelAction)
+          .help("Close Settings (Esc). Changes are saved as you make them.")
+      }
+      .padding(.horizontal, 22)
+      .padding(.vertical, 14)
+      SettingsView()
+    }
+    .background(Color.brandPage)
+  }
+}
+
 struct SettingsView: View {
   @EnvironmentObject var settings: AppSettings
   @AppStorage("settingsSelectedTab") private var selectedTabRaw = SettingsTab.storage.rawValue
@@ -53,7 +76,7 @@ struct SettingsView: View {
   @State private var storageMessage = ""
   @State private var isApplyingStoragePreset = false
 
-  private enum SettingsTab: String {
+  private enum SettingsTab: String, CaseIterable {
     case ingest
     case storage
     case workflow
@@ -77,27 +100,23 @@ struct SettingsView: View {
   }
 
   var body: some View {
-    TabView(selection: $selectedTabRaw) {
-      ingestPage
-        .tabItem { Label("Ingest", systemImage: "tray.and.arrow.down") }
-        .tag(SettingsTab.ingest.rawValue)
-
-      storagePage
-        .tabItem { Label("Storage", systemImage: "externaldrive") }
-        .tag(SettingsTab.storage.rawValue)
-
-      workflowPage
-        .tabItem { Label("Workflow", systemImage: "film.stack") }
-        .tag(SettingsTab.workflow.rawValue)
-
-      performancePage
-        .tabItem { Label("Performance", systemImage: "gauge.with.dots.needle.67percent") }
-        .tag(SettingsTab.performance.rawValue)
-
-      appearancePage
-        .tabItem { Label("Appearance", systemImage: "paintpalette") }
-        .tag(SettingsTab.appearance.rawValue)
+    VStack(spacing: 0) {
+      BrandSegmented(
+        label: "Settings section",
+        options: SettingsTab.allCases.map { .init(value: $0.rawValue, title: $0.rawValue.capitalized) },
+        selection: $selectedTabRaw)
+        .padding(.vertical, 12)
+      Divider()
+      switch SettingsTab(rawValue: selectedTabRaw) ?? .storage {
+      case .ingest: ingestPage
+      case .storage: storagePage
+      case .workflow: workflowPage
+      case .performance: performancePage
+      case .appearance: appearancePage
+      }
     }
+    .buttonStyle(.brandCompact)
+    .background(Color.brandPage)
     .frame(minWidth: 780, idealWidth: 900, minHeight: 560, idealHeight: 700)
     .tint(appAccentColor.color)
     .preferredColorScheme(appAppearance.colorScheme)
@@ -500,7 +519,7 @@ struct SettingsView: View {
           .foregroundStyle(.secondary)
 
         LazyVGrid(
-          columns: [GridItem(.adaptive(minimum: 125), spacing: 12)],
+          columns: [GridItem(.adaptive(minimum: 140), spacing: 12)],
           alignment: .leading,
           spacing: 12
         ) {
@@ -514,6 +533,8 @@ struct SettingsView: View {
                   .frame(width: 18, height: 18)
                   .overlay(Circle().stroke(.primary.opacity(0.15), lineWidth: 1))
                 Text(option.rawValue)
+                  .lineLimit(1)
+                  .fixedSize()
                 Spacer(minLength: 0)
                 if option == appAccentColor {
                   Image(systemName: "checkmark")
@@ -523,15 +544,15 @@ struct SettingsView: View {
               .padding(.horizontal, 12)
               .frame(height: 40)
               .background(
-                RoundedRectangle(cornerRadius: 10)
+                RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous)
                   .fill(option == appAccentColor
                     ? option.color.opacity(0.14)
-                    : Color(nsColor: .controlBackgroundColor))
+                    : Color.brandPage)
               )
               .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                  .stroke(
-                    option == appAccentColor ? option.color : Color.secondary.opacity(0.18),
+                RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous)
+                  .strokeBorder(
+                    option == appAccentColor ? option.color : Color.brandEdge,
                     lineWidth: option == appAccentColor ? 2 : 1
                   )
               )
@@ -573,15 +594,15 @@ struct SettingsView: View {
     _ title: String,
     @ViewBuilder content: () -> Content
   ) -> some View {
-    GroupBox {
-      VStack(alignment: .leading, spacing: 14) {
-        content()
-      }
-      .padding(.vertical, 6)
-      .frame(maxWidth: .infinity, alignment: .leading)
-    } label: {
+    VStack(alignment: .leading, spacing: 8) {
       Text(title)
         .font(.headline)
+      CardContainer {
+        VStack(alignment: .leading, spacing: 14) {
+          content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
     }
   }
 
@@ -627,6 +648,8 @@ struct SettingsView: View {
               .foregroundStyle(appAccentColor.color)
           }
         }
+        // The symbols differ in height, which pushed each title to its own line.
+        .frame(height: 20)
 
         Text(preset.rawValue)
           .fontWeight(.semibold)
@@ -641,15 +664,15 @@ struct SettingsView: View {
       .padding(12)
       .frame(maxWidth: .infinity, minHeight: 106, alignment: .topLeading)
       .background(
-        RoundedRectangle(cornerRadius: 12)
+        RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous)
           .fill(selected
             ? appAccentColor.color.opacity(0.12)
-            : Color(nsColor: .controlBackgroundColor))
+            : Color.brandPage)
       )
       .overlay(
-        RoundedRectangle(cornerRadius: 12)
-          .stroke(
-            selected ? appAccentColor.color : Color.secondary.opacity(0.18),
+        RoundedRectangle(cornerRadius: BrandRadius.control, style: .continuous)
+          .strokeBorder(
+            selected ? appAccentColor.color : Color.brandEdge,
             lineWidth: selected ? 2 : 1
           )
       )

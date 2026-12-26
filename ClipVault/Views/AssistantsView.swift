@@ -14,7 +14,7 @@ struct AssistantsView: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack {
-        Text("AI and assistants").font(.title2.bold())
+        Text("AI and assistants").font(.brand(28))
         Spacer()
         Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
       }
@@ -80,13 +80,13 @@ struct AssistantsView: View {
             TextEditor(text: $answer)
               .font(.body.monospaced())
               .frame(height: 90)
-              .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+              .overlay(RoundedRectangle(cornerRadius: BrandRadius.compact, style: .continuous).strokeBorder(Color.brandEdge))
               .accessibilityLabel("Answer from the AI app")
             Button("Read Suggestions") { read() }
               .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             ForEach(suggestions) { suggestionRow($0) }
             if suggestions.count > 1 {
-              Button("Accept all \(suggestions.count)") {
+              Button("Accept All \(suggestions.count)") {
                 vm.accept(suggestions)
                 message = "\(suggestions.count) suggestions accepted."
                 suggestions = []
@@ -122,7 +122,9 @@ struct AssistantsView: View {
         vm.accept([suggestion])
         suggestions.removeAll { $0.id == suggestion.id }
       }
+      .buttonStyle(.brandCompactPrimary)
       Button("Decline") { suggestions.removeAll { $0.id == suggestion.id } }
+        .buttonStyle(.brandCompact)
     }
     .padding(.vertical, 4)
   }
