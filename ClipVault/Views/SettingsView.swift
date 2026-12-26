@@ -519,7 +519,7 @@ struct SettingsView: View {
           .foregroundStyle(.secondary)
 
         LazyVGrid(
-          columns: [GridItem(.adaptive(minimum: 125), spacing: 12)],
+          columns: [GridItem(.adaptive(minimum: 140), spacing: 12)],
           alignment: .leading,
           spacing: 12
         ) {
@@ -533,6 +533,8 @@ struct SettingsView: View {
                   .frame(width: 18, height: 18)
                   .overlay(Circle().stroke(.primary.opacity(0.15), lineWidth: 1))
                 Text(option.rawValue)
+                  .lineLimit(1)
+                  .fixedSize()
                 Spacer(minLength: 0)
                 if option == appAccentColor {
                   Image(systemName: "checkmark")
