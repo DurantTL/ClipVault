@@ -76,6 +76,7 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] Review: Reject / Maybe / Keep moves to the next unrated clip; space plays and pauses; number keys rate
 - [ ] Best Clips: the list makes sense for footage you know, similar takes appear once, and Keep, Keep All, Undo and Not This One work
 - [ ] Right panel in Full: problems are listed first, and folded cards stay folded when you select another clip or reopen the app
+- [ ] Camera shake: a stand with people walking past is Steady, handheld sway is not, and "Shaky: ..." in the right panel points at the right place
 - [ ] Suggested Ratings: compare with 10-20 clips you know are good, shaky or soft, and note where it is wrong
 - [ ] A tripod shot and a smooth pan score as steady; handheld walking does not
 - [ ] "Best part" starts playback at the right place

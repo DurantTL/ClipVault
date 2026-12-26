@@ -48,6 +48,9 @@ All notable changes to this project are documented here. The format follows
   dismissed, so nothing is forgotten before a card is formatted.
 
 ### Changed
+- The camera shake check follows the background instead of people, and now finds slow sway,
+  tilting and single bumps. It watches three seconds at a time instead of 0.6, looks at more
+  places in long clips, and names the parts that shake. Clips checked before need checking again.
 - Every button uses one design in three sizes, with a clear outline, a response to the
   pointer, and a readable label when it is disabled. Corners, stars and status colors
   match across screens, and Settings uses the same cards and tabs as the rest of the app.

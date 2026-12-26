@@ -93,6 +93,8 @@ struct ClipFinding: Equatable, Identifiable {
   var level: Level
   var text: String
   var score: Double?
+  /// A second line, such as where the problem is.
+  var detail: String?
   var id: String { title }
 
   /// Uses the same limits as the reasons given with a suggested rating.

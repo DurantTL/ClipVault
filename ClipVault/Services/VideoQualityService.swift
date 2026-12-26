@@ -27,14 +27,6 @@ struct VideoSection: Codable, Equatable, Sendable {
   }
 }
 
-/// One 8-bit brightness plane of a video frame.
-struct LumaPlane {
-  let base: UnsafePointer<UInt8>
-  let width: Int
-  let height: Int
-  let bytesPerRow: Int
-}
-
 /// Measurements on raw brightness data. Free of AVFoundation so they can be
 /// tested on pictures with known blur and movement.
 enum FrameMath {
@@ -101,105 +93,21 @@ enum FrameMath {
     let ratio = best.reduce(0, +) / Double(best.count)
     return min(100, max(0, (ratio - 0.0625) / 0.0625 * 100))
   }
-
-  /// Brightness summed along columns and along rows. Shifting the picture shifts
-  /// these, so comparing them between frames gives the camera's movement.
-  struct Profiles {
-    var across: [Double]
-    var down: [Double]
-    /// Width of one profile step as a share of the picture's width.
-    var unit: Double
-  }
-
-  static func profiles(_ plane: LumaPlane) -> Profiles {
-    let bin = max(1, plane.width / 480)
-    let across = plane.width / bin
-    let down = plane.height / bin
-    var columns = [Int](repeating: 0, count: across)
-    var rows = [Int](repeating: 0, count: down)
-    for y in stride(from: 0, to: down * bin, by: max(1, bin)) {
-      let line = plane.base + y * plane.bytesPerRow
-      var rowSum = 0
-      for column in 0..<across {
-        let value = Int(line[column * bin + bin / 2])
-        columns[column] += value
-        rowSum += value
-      }
-      rows[y / bin] += rowSum
-    }
-    return Profiles(
-      across: columns.map { Double($0) / Double(max(1, down)) },
-      down: rows.map { Double($0) / Double(max(1, across)) },
-      unit: Double(bin) / Double(plane.width))
-  }
-
-  /// Distance the content moved between two profiles, in profile steps. Works on
-  /// differences between neighbors, so a change in lighting is not movement.
-  static func shift(from first: [Double], to second: [Double]) -> Double? {
-    let count = min(first.count, second.count) - 1
-    guard count > 40 else { return nil }
-    let a = (0..<count).map { first[$0 + 1] - first[$0] }
-    let b = (0..<count).map { second[$0 + 1] - second[$0] }
-    let detail = a.reduce(0) { $0 + $1 * $1 } / Double(count)
-    guard detail > 0.02 else { return nil }
-    let reach = min(count / 4, 32)
-    var errors: [Double] = []
-    for offset in -reach...reach {
-      var sum = 0.0
-      var used = 0
-      for index in max(0, -offset)..<min(count, count - offset) {
-        let difference = a[index] - b[index + offset]
-        sum += difference * difference
-        used += 1
-      }
-      errors.append(sum / Double(max(1, used)))
-    }
-    guard let best = errors.indices.min(by: { errors[$0] < errors[$1] }) else { return nil }
-    var position = Double(best - reach)
-    if best > 0, best < errors.count - 1 {
-      let left = errors[best - 1]
-      let right = errors[best + 1]
-      let bend = left - 2 * errors[best] + right
-      if bend > 0 { position += 0.5 * (left - right) / bend }
-    }
-    return position
-  }
-
-  /// Steadiness from movement between back-to-back frames. Only changes in speed
-  /// or direction count, so a smooth pan stays steady and a wobble does not.
-  static func steadiness(of frames: [Profiles], interval: Double) -> (steadiness: Double, movement: Double)? {
-    guard frames.count >= 5, interval > 0 else { return nil }
-    var steps: [(x: Double, y: Double)] = []
-    for (previous, next) in zip(frames, frames.dropFirst()) {
-      let x = shift(from: previous.across, to: next.across)
-      let y = shift(from: previous.down, to: next.down)
-      guard x != nil || y != nil else { return nil }
-      steps.append(((x ?? 0) * next.unit * 1000, (y ?? 0) * next.unit * 1000))
-    }
-    let changes = zip(steps, steps.dropFirst()).map { pow($1.x - $0.x, 2) + pow($1.y - $0.y, 2) }
-    let perFrame = (changes.reduce(0, +) / Double(changes.count)).squareRoot()
-    // Expressed as thousandths of the picture width at 30 frames per second.
-    let wobble = perFrame * pow((1.0 / 30) / interval, 2)
-    let speed = steps.map { ($0.x * $0.x + $0.y * $0.y).squareRoot() }.reduce(0, +) / Double(steps.count)
-    return (
-      min(100, max(0, 100 - (wobble - 0.6) / 3.4 * 100)),
-      min(100, speed * ((1.0 / 30) / interval) * 6)
-    )
-  }
 }
 
 /// Measures parts of a copied clip from short runs of consecutive frames.
 struct VideoQualityService {
   /// How many parts of a clip are checked in each mode.
+  /// Long clips get more, so an hour is not judged by a few moments.
   static func sectionCount(mode: LocalAnalysisMode, duration: Double) -> Int {
-    var limit = 4
+    let limit: Int
     var spacing = 5.0
     switch mode {
     case .off: return 0
-    case .fast: break
-    case .balanced: limit = 12
+    case .fast: limit = max(4, min(10, Int(duration / 180)))
+    case .balanced: limit = max(12, min(40, Int(duration / 60)))
     case .detailed:
-      limit = 30
+      limit = max(30, min(90, Int(duration / 40)))
       spacing = 3
     }
     return max(1, min(limit, Int(duration / spacing)))
@@ -228,7 +136,8 @@ struct VideoQualityService {
   private func measure(
     asset: AVAsset, track: AVAssetTrack, frameRate: Double, start: Double, end: Double
   ) throws -> VideoSection? {
-    let window = min(0.6, end - start)
+    // Long enough to see a slow sway go back and forth.
+    let window = min(3, end - start)
     let from = (start + end - window) / 2
     let reader = try AVAssetReader(asset: asset)
     reader.timeRange = CMTimeRange(
@@ -248,7 +157,9 @@ struct VideoQualityService {
     // High frame rates are thinned to about 30 per second, so the same wobble
     // scores the same whatever the camera was set to.
     let every = max(1, Int((frameRate / 30).rounded()))
-    var profiles: [FrameMath.Profiles] = []
+    var previous: CameraMotion.Frame?
+    var steps: [CameraMotion.Step?] = []
+    var measured = 0
     var sharpness: [Double] = []
     var brightness: [(average: Double, clipped: Double)] = []
     var index = 0
@@ -269,16 +180,19 @@ struct VideoQualityService {
           width: CVPixelBufferGetWidthOfPlane(buffer, 0),
           height: CVPixelBufferGetHeightOfPlane(buffer, 0),
           bytesPerRow: CVPixelBufferGetBytesPerRowOfPlane(buffer, 0))
-        if profiles.count % 6 == 0 {
+        if measured % 12 == 0 {
           if let value = FrameMath.sharpness(plane) { sharpness.append(value) }
           brightness.append(FrameMath.brightness(plane))
         }
-        profiles.append(FrameMath.profiles(plane))
+        measured += 1
+        let frame = CameraMotion.Frame(plane)
+        if let previous { steps.append(CameraMotion.step(from: previous, to: frame)) }
+        previous = frame
       }
     }
     if reader.status == .failed { throw reader.error ?? CocoaError(.fileReadUnknown) }
     guard !brightness.isEmpty else { return nil }
-    let motion = FrameMath.steadiness(of: profiles, interval: Double(every) / frameRate)
+    let motion = CameraMotion.result(of: steps, interval: Double(every) / frameRate)
     return VideoSection(
       start: start, end: end,
       sharpness: sharpness.isEmpty ? nil : sharpness.reduce(0, +) / Double(sharpness.count),
@@ -370,7 +284,7 @@ extension Clip {
   var sharpnessScore: Double? { Self.clipScore(sections.compactMap(\.sharpness)) }
   var steadinessScore: Double? { Self.clipScore(sections.compactMap(\.steadiness)) }
 
-  static let currentAnalysisVersion = 2
+  static let currentAnalysisVersion = 3
 
   /// Analyzed by an earlier version, which did not make all of today's checks.
   var needsNewAnalysis: Bool { analysisStatus == .complete && analysisVersion < Self.currentAnalysisVersion }
@@ -420,7 +334,7 @@ extension Clip {
 
     let findings = ClipFinding.sorted([
       .judged("Focus", icon: "camera.metering.spot", score: sharp, good: "Sharp", fair: "Usable", problem: "Soft"),
-      .judged("Camera", icon: "video", score: steady, good: "Steady", fair: "Some movement", problem: "Shaky"),
+      cameraFinding,
       .judged(
         "Light", icon: "sun.max", score: light, good: "Good", fair: "Acceptable",
         problem: average < 0.45 ? "Too dark" : "Too bright"),
@@ -432,6 +346,44 @@ extension Clip {
       stars: unusable ? 1 : ClipSuggestion.stars(forQuality: quality),
       quality: quality, strengths: strengths, concerns: concerns,
       bestPart: bestPart(priorities: priorities, typicalBrightness: typicalBrightness), findings: findings)
+  }
+
+  /// Where the camera shakes, joined up when parts follow each other. Empty when
+  /// the whole clip is shaky, since there is then no part to point at.
+  var shakyParts: [ClosedRange<Double>] {
+    var result: [ClosedRange<Double>] = []
+    var joins = false
+    for section in sections {
+      let shaky = (section.steadiness ?? 100) < 35
+      if shaky, joins, let last = result.popLast() {
+        result.append(last.lowerBound...section.end)
+      } else if shaky {
+        result.append(section.start...section.end)
+      }
+      joins = shaky
+    }
+    if result.count == 1, let only = result.first, only.lowerBound == sections.first?.start,
+      only.upperBound == sections.last?.end { return [] }
+    return result
+  }
+
+  private var cameraFinding: ClipFinding {
+    var finding = ClipFinding.judged(
+      "Camera", icon: "video", score: steadinessScore, good: "Steady", fair: "Some movement", problem: "Shaky")
+    let parts = shakyParts
+    guard !parts.isEmpty else { return finding }
+    // In a long clip only the middle of each part is looked at, so one part on
+    // its own is given as a spot and not as a whole minute.
+    let single = (sections.first.map { $0.end - $0.start } ?? 0) + 0.5
+    var text = parts.prefix(3).map { part in
+      let length = part.upperBound - part.lowerBound
+      return length > 10 && length <= single
+        ? "near \(ClipSuggestion.clock(part.lowerBound + length / 2))"
+        : "\(ClipSuggestion.clock(part.lowerBound)) to \(ClipSuggestion.clock(part.upperBound))"
+    }.joined(separator: ", ")
+    if parts.count > 3 { text += " and \(parts.count - 3) more" }
+    finding.detail = "Shaky: \(text)"
+    return finding
   }
 
   /// The longest run of good parts. Nil for short clips, for clips that are

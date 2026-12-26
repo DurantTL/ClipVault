@@ -59,27 +59,158 @@ final class VideoQualityTests: XCTestCase {
 
   // MARK: - Movement
 
-  func testShiftMeasuresMovement() throws {
-    let first = measure(picture(), FrameMath.profiles)
-    let second = measure(picture(offset: 5), FrameMath.profiles)
-    let shift = try XCTUnwrap(FrameMath.shift(from: first.across, to: second.across))
-    XCTAssertEqual(abs(shift), 5, accuracy: 0.4)
+  /// Where the camera points, in thousandths of the picture width, and its tilt.
+  private struct Camera {
+    var x = 0.0
+    var y = 0.0
+    var tilt = 0.0
   }
 
-  private func steadiness(offsets: [Int], gains: [Double]? = nil) throws -> Double {
-    let frames = offsets.enumerated().map { index, offset in
-      measure(picture(offset: offset, gain: gains?[index] ?? 1), FrameMath.profiles)
+  /// Scores three seconds of a made-up scene. `person` is the center and size of
+  /// someone in front of the background, in picture widths.
+  private func motion(
+    gain: (Double) -> Double = { _ in 1 }, person: ((Double) -> (x: Double, size: Double))? = nil,
+    camera: (Double) -> Camera
+  ) -> CameraMotion.Result? {
+    let w = 320
+    let h = 180
+    let rate = 24.0
+    let frames = (0..<Int(rate * 3)).map { index -> CameraMotion.Frame in
+      let time = Double(index) / rate
+      let view = camera(time)
+      let light = gain(time)
+      let someone = person?(time)
+      let co = cos(view.tilt)
+      let si = sin(view.tilt)
+      var pixels = [UInt8](repeating: 0, count: w * h)
+      Self.scene.withUnsafeBufferPointer { scene in
+        for row in 0..<h {
+          for column in 0..<w {
+            let px = Double(column - w / 2)
+            let py = Double(row - h / 2)
+            var x = co * px - si * py + view.x * 0.32
+            var y = si * px + co * py + view.y * 0.32
+            if let someone {
+              let dx = x / Double(w) - someone.x
+              let dy = y / Double(w)
+              if dx * dx + dy * dy < someone.size * someone.size {
+                x = dx * Double(w) + 97
+                y += 131
+              }
+            }
+            let left = x.rounded(.down)
+            let top = y.rounded(.down)
+            let u = x - left
+            let v = y - top
+            let a = Int(left) & 511
+            let b = Int(top) & 511
+            let upper = scene[b * 512 + a] * (1 - u) + scene[b * 512 + (a + 1) & 511] * u
+            let next = ((b + 1) & 511) * 512
+            let lower = scene[next + a] * (1 - u) + scene[next + (a + 1) & 511] * u
+            pixels[row * w + column] = UInt8(min(255, max(0, (upper * (1 - v) + lower * v) * light)))
+          }
+        }
+      }
+      return pixels.withUnsafeBufferPointer {
+        CameraMotion.Frame(LumaPlane(base: $0.baseAddress!, width: w, height: h, bytesPerRow: w))
+      }
     }
-    return try XCTUnwrap(FrameMath.steadiness(of: frames, interval: 1.0 / 30)).steadiness
+    let steps = zip(frames, frames.dropFirst()).map { CameraMotion.step(from: $0, to: $1) }
+    return CameraMotion.result(of: steps, interval: 1 / rate)
   }
 
-  func testSmoothPanAndChangingLightAreSteadyButWobbleIsNot() throws {
-    XCTAssertGreaterThan(try steadiness(offsets: [0, 0, 0, 0, 0, 0, 0]), 95)
-    XCTAssertGreaterThan(try steadiness(offsets: [0, 3, 6, 9, 12, 15, 18]), 85)
-    XCTAssertGreaterThan(
-      try steadiness(offsets: [0, 0, 0, 0, 0, 0], gains: [1, 0.6, 1, 0.6, 1, 0.6]), 85,
-      "Flashing light is not camera shake")
-    XCTAssertLessThan(try steadiness(offsets: [0, 4, 0, 4, 0, 4, 0]), 20)
+  /// Large and small smooth detail, the same every time.
+  private static let scene: [Double] = {
+    var state: UInt64 = 88_172_645_463_325_252
+    func random() -> Double {
+      state ^= state << 13
+      state ^= state >> 7
+      state ^= state << 17
+      return Double(state % 1000) / 1000 - 0.5
+    }
+    var result = [Double](repeating: 120, count: 512 * 512)
+    for (cell, strength) in [(64, 120.0), (16, 90.0), (6, 60.0)] {
+      let n = 512 / cell + 2
+      let grid = (0..<(n * n)).map { _ in random() }
+      for y in 0..<512 {
+        for x in 0..<512 {
+          let gx = x / cell
+          let gy = y / cell
+          let u = Double(x % cell) / Double(cell)
+          let v = Double(y % cell) / Double(cell)
+          let upper = grid[gy * n + gx] * (1 - u) + grid[gy * n + gx + 1] * u
+          let lower = grid[(gy + 1) * n + gx] * (1 - u) + grid[(gy + 1) * n + gx + 1] * u
+          result[y * 512 + x] += (upper * (1 - v) + lower * v) * strength
+        }
+      }
+    }
+    return result
+  }()
+
+  private func sway(_ size: Double) -> (Double) -> Camera {
+    { Camera(x: size * sin($0 * 6.28), y: size * 0.8 * sin($0 * 7.5 + 2)) }
+  }
+
+  func testStandAndSmoothPanAreSteady() throws {
+    let still = try XCTUnwrap(motion { _ in Camera() })
+    XCTAssertGreaterThan(still.steadiness, 95)
+    XCTAssertLessThan(still.movement, 5)
+    let pan = try XCTUnwrap(motion { time in
+      let part = min(1, max(0, (time - 0.4) / 2.2))
+      return Camera(x: 400 * part * part * (3 - 2 * part))
+    })
+    XCTAssertGreaterThan(pan.steadiness, 80, "Starting and stopping a pan is not shake")
+    XCTAssertGreaterThan(pan.movement, 10)
+  }
+
+  func testPeopleAndFlashingLightAreNotCameraShake() throws {
+    let walker = try XCTUnwrap(motion(person: { (x: $0 * 0.4 - 0.6, size: 0.18) }) { _ in Camera() })
+    XCTAssertGreaterThan(walker.steadiness, 90)
+    let close = try XCTUnwrap(motion(person: { (x: 0.03 * sin($0 * 6), size: 0.3) }) { _ in Camera() })
+    XCTAssertGreaterThan(close.steadiness, 90)
+    let flashing = try XCTUnwrap(motion(gain: { Int($0 * 10) % 2 == 0 ? 1 : 0.5 }) { _ in Camera() })
+    XCTAssertGreaterThan(flashing.steadiness, 90)
+  }
+
+  func testSlowSwayAndTiltAreFoundEvenWithSomeoneInFront() throws {
+    let slight = try XCTUnwrap(motion(camera: sway(2))).steadiness
+    let clear = try XCTUnwrap(motion(camera: sway(10))).steadiness
+    XCTAssertLessThan(clear, 35)
+    XCTAssertGreaterThan(slight, clear + 25)
+    let withPerson = try XCTUnwrap(motion(person: { (x: $0 * 0.4 - 0.6, size: 0.18) }, camera: sway(10)))
+    XCTAssertLessThan(withPerson.steadiness, 35)
+    let tilt = try XCTUnwrap(motion { Camera(tilt: 0.0175 * sin($0 * 9.4)) })
+    XCTAssertLessThan(tilt.steadiness, 40)
+  }
+
+  func testQuickShakeAndASingleBumpAreFound() throws {
+    let shake = try XCTUnwrap(motion { Camera(x: Int(($0 * 24).rounded()) % 2 == 0 ? 0 : 6) })
+    XCTAssertLessThan(shake.steadiness, 20)
+    let bump = try XCTUnwrap(motion { Camera(y: $0 > 1.4 && $0 < 1.7 ? 25 * sin(($0 - 1.4) * 20.9) : 0) })
+    XCTAssertLessThan(bump.steadiness, 60)
+  }
+
+  func testBlankPictureIsNotJudged() {
+    let blank = measure([UInt8](repeating: 120, count: width * height)) { CameraMotion.Frame($0) }
+    XCTAssertNil(CameraMotion.step(from: blank, to: blank))
+    XCTAssertNil(CameraMotion.result(of: [CameraMotion.Step?](repeating: nil, count: 20), interval: 1.0 / 30))
+  }
+
+  func testShakyPartsAreNamed() throws {
+    let steady = section(0)
+    var clip = analyzed("A.MP4", [steady, section(1, steady: 10), section(2, steady: 20), section(3), section(4)])
+    XCTAssertEqual(clip.shakyParts, [10...30])
+    let camera = try XCTUnwrap(clip.suggestion()?.findings.first { $0.title == "Camera" })
+    XCTAssertEqual(camera.detail, "Shaky: 0:10 to 0:30")
+    clip.sections = [section(0, steady: 5), section(1, steady: 5)]
+    XCTAssertEqual(clip.shakyParts, [], "Nothing to point at when all of it shakes")
+  }
+
+  func testLongClipsAreCheckedInMorePlaces() {
+    XCTAssertEqual(VideoQualityService.sectionCount(mode: .balanced, duration: 60), 12)
+    XCTAssertEqual(VideoQualityService.sectionCount(mode: .balanced, duration: 3600), 40)
+    XCTAssertEqual(VideoQualityService.sectionCount(mode: .fast, duration: 3600), 10)
+    XCTAssertEqual(VideoQualityService.sectionCount(mode: .fast, duration: 3), 1)
   }
 
   // MARK: - Real video files

@@ -295,16 +295,24 @@ private struct FindingRow: View {
   let finding: ClipFinding
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 8) {
-      Image(systemName: finding.level == .problem ? "exclamationmark.triangle.fill" : finding.icon)
-        .frame(width: 18)
-      Text(finding.title)
-      Spacer(minLength: 8)
-      Text(finding.text)
-        .fontWeight(finding.level == .problem ? .bold : .regular)
-        .multilineTextAlignment(.trailing)
-      if let score = finding.score {
-        BrandProgressBar(value: score / 100, height: 6).frame(width: 44)
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Image(systemName: finding.level == .problem ? "exclamationmark.triangle.fill" : finding.icon)
+          .frame(width: 18)
+        Text(finding.title)
+        Spacer(minLength: 8)
+        Text(finding.text)
+          .fontWeight(finding.level == .problem ? .bold : .regular)
+          .multilineTextAlignment(.trailing)
+        if let score = finding.score {
+          BrandProgressBar(value: score / 100, height: 6).frame(width: 44)
+        }
+      }
+      if let detail = finding.detail {
+        Text(detail)
+          .font(.caption)
+          .foregroundStyle(Color.brandWarning)
+          .padding(.leading, 26)
       }
     }
     .font(.callout)
