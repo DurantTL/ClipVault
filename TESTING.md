@@ -63,6 +63,7 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 ## Views, ratings and assistants
 
 - [ ] Simple / Full switch works in the library and New Ingest, and is remembered after relaunch
+- [ ] Full view at the smallest window size: the sidebar, clips and inspector are all fully visible
 - [ ] Simple New Ingest: choose a card, untick a session and copy. The result screen appears, and "Choose the Best Clips" opens the project
 - [ ] "Copy Another Card" starts with nothing chosen from the last card
 - [ ] Stop a Simple copy: the result says it is not finished, and the project can be continued

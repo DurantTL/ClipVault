@@ -73,6 +73,8 @@ struct LibraryView: View {
       viewModel: viewModel, showingPreview: $showingPreview, playsInWindow: isSimple || showsViewer))
   }
 
+  /// The three minimum widths have to fit in the window's own minimum (1100),
+  /// or Full view is cut off at both sides.
   private var content: some View {
     HSplitView {
       if !isSimple {
@@ -103,16 +105,16 @@ struct LibraryView: View {
         if isSimple || showsViewer {
           ReviewView(vm: viewModel, isSimple: isSimple)
             .background(KeyboardShortcutCatcher { _ in false }.frame(width: 0, height: 0))
-            .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
         } else {
           ClipGridView(vm: viewModel)
-            .frame(minWidth: 650, maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
         }
       }
-      .frame(minWidth: 650, maxWidth: .infinity)
+      .frame(minWidth: 560, maxWidth: .infinity)
       if !isSimple, viewModel.inspectorVisible {
         ClipInspectorView(clip: viewModel.selectedClip, vm: viewModel)
-          .frame(minWidth: 300, idealWidth: 340, maxWidth: 390)
+          .frame(minWidth: 320, idealWidth: 340, maxWidth: 390)
       }
     }
   }
