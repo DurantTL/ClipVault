@@ -66,6 +66,7 @@ final class SoundAndTakesTests: XCTestCase {
   func testSoundOnlyChangesTheSuggestionWhenItCounts() throws {
     var clip = makeClip("A.MP4", minute: 0)
     clip.analysisStatus = .complete
+    clip.analysisVersion = Clip.currentAnalysisVersion
     clip.sections = [
       VideoSection(start: 0, end: 10, sharpness: 90, steadiness: 90, brightness: 0.45, clipped: 0)
     ]
@@ -141,6 +142,7 @@ final class SoundAndTakesTests: XCTestCase {
     func graded(_ name: String, _ minute: Double, _ score: Double) -> Clip {
       var clip = makeClip(name, minute: minute)
       clip.analysisStatus = .complete
+      clip.analysisVersion = Clip.currentAnalysisVersion
       clip.sections = [
         VideoSection(start: 0, end: 30, sharpness: score, steadiness: score, brightness: 0.45, clipped: 0)
       ]
@@ -159,6 +161,7 @@ final class SoundAndTakesTests: XCTestCase {
   private func filmed(_ name: String, minute: Double, _ score: Double, look: [Float]) -> Clip {
     var clip = makeClip(name, minute: minute, look: look)
     clip.analysisStatus = .complete
+    clip.analysisVersion = Clip.currentAnalysisVersion
     clip.sections = [
       VideoSection(start: 0, end: 30, sharpness: score, steadiness: score, brightness: 0.45, clipped: 0)
     ]

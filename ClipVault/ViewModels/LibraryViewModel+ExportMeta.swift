@@ -111,6 +111,11 @@ extension LibraryViewModel {
     analyzeClips(ids: ids, requestedMode: mode)
   }
 
+  func analyzeAllClips() {
+    let mode = LocalAnalysisMode(rawValue: UserDefaults.standard.string(forKey: "localAnalysisMode") ?? "Fast") ?? .fast
+    analyzeClips(ids: project.clips.map(\.id), requestedMode: mode)
+  }
+
   func analyzeSelectedClip() {
     guard let selectedClipID else { return }
     let mode = LocalAnalysisMode(rawValue: UserDefaults.standard.string(forKey: "localAnalysisMode") ?? "Fast") ?? .fast
@@ -119,6 +124,7 @@ extension LibraryViewModel {
 
   func cancelAnalysis() {
     isAnalyzing = false
+    analysisProgress = nil
     analysisCoordinator.cancel()
   }
 
@@ -137,9 +143,21 @@ extension LibraryViewModel {
         self.project.clips[updatedIndex].adoptAnalysis(from: analyzed)
       },
       save: { [weak self] in self?.save() },
+      progress: { [weak self] progress in
+        guard let self, self.analysisRun == run, self.isAnalyzing else { return }
+        self.analysisProgress = progress
+      },
+      missing: { [weak self] count in
+        guard let self, self.analysisRun == run else { return }
+        self.operationError = count == 1
+          ? "A clip could not be checked because its file was not found. Connect its drive and try again."
+          : "\(count) clips could not be checked because their files were not found. Connect their drive and try again."
+        self.canRetryProjectSave = false
+      },
       finished: { [weak self] in
         guard let self, self.analysisRun == run else { return }
         self.isAnalyzing = false
+        self.analysisProgress = nil
       }
     )
   }

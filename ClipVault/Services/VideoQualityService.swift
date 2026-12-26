@@ -104,7 +104,7 @@ struct VideoQualityService {
     var spacing = 5.0
     switch mode {
     case .off: return 0
-    case .fast: limit = max(4, min(10, Int(duration / 180)))
+    case .fast: limit = max(8, min(20, Int(duration / 120)))
     case .balanced: limit = max(12, min(40, Int(duration / 60)))
     case .detailed:
       limit = max(30, min(90, Int(duration / 40)))
@@ -282,7 +282,11 @@ extension Clip {
   }
 
   var sharpnessScore: Double? { Self.clipScore(sections.compactMap(\.sharpness)) }
-  var steadinessScore: Double? { Self.clipScore(sections.compactMap(\.steadiness)) }
+  /// Shake was measured in a way that could not be trusted before version 3, so
+  /// older numbers are not shown or used.
+  var steadinessScore: Double? {
+    needsNewAnalysis ? nil : Self.clipScore(sections.compactMap(\.steadiness))
+  }
 
   static let currentAnalysisVersion = 3
 
@@ -387,8 +391,23 @@ extension Clip {
   private var cameraFinding: ClipFinding {
     var finding = ClipFinding.judged(
       "Camera", icon: "video", score: steadinessScore, good: "Steady", fair: "Some movement", problem: "Shaky")
+    if needsNewAnalysis {
+      finding.text = "Check again"
+      return finding
+    }
     let shaky = shakyParts
-    if !shaky.isEmpty { finding.detail = "Shaky: \(times(shaky))" }
+    if !shaky.isEmpty {
+      finding.detail = "Shaky: \(times(shaky))"
+      // The score leans toward the better half, which must not hide the rest.
+      let share = Double(sections.filter { ($0.steadiness ?? 100) < Self.shakyLimit }.count) / Double(sections.count)
+      if share >= 1.0 / 3 {
+        finding.level = .problem
+        finding.text = "Shaky in places"
+      } else if finding.level == .good {
+        finding.level = .fair
+        finding.text = "Mostly steady"
+      }
+    }
     let steadiest = steadiestParts
     if !steadiest.isEmpty {
       let isSteady = (sections.compactMap(\.steadiness).max() ?? 0) >= 70
@@ -423,7 +442,7 @@ extension Clip {
     let scores = sections.map { section -> Double in
       var parts: [(Double, Double)] = []
       if priorities.sharp, let value = section.sharpness { parts.append((value, 0.40)) }
-      if priorities.steady, let value = section.steadiness { parts.append((value, 0.35)) }
+      if priorities.steady, !needsNewAnalysis, let value = section.steadiness { parts.append((value, 0.35)) }
       if priorities.light { parts.append((section.light(typicalBrightness: typicalBrightness), 0.25)) }
       let weight = parts.reduce(0) { $0 + $1.1 }
       return weight > 0 ? parts.reduce(0) { $0 + $1.0 * $1.1 } / weight : 0

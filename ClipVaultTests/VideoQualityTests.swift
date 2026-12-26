@@ -202,6 +202,7 @@ final class VideoQualityTests: XCTestCase {
     XCTAssertEqual(clip.shakyParts, [10...30])
     let camera = try XCTUnwrap(clip.suggestion()?.findings.first { $0.title == "Camera" })
     XCTAssertEqual(camera.detail, "Shaky: 0:10 to 0:30")
+    XCTAssertEqual(camera.text, "Shaky in places", "A steady half does not hide the rest")
     XCTAssertEqual(camera.goodDetail, "Steadiest: 0:00 to 0:10, 0:30 to 0:50")
     clip.sections = [section(0, steady: 5), section(1, steady: 5)]
     XCTAssertEqual(clip.shakyParts, [], "Nothing to point at when all of it shakes")
@@ -225,10 +226,36 @@ final class VideoQualityTests: XCTestCase {
       "Steadiest: 0:00 to 0:20, 0:30 to 0:40, 0:50 to 1:10 and 1 more")
   }
 
+  func testOldShakeResultsAreNotShownOrUsed() throws {
+    var clip = analyzed("A.MP4", [section(0, steady: 95), section(1, steady: 5)])
+    clip.analysisVersion = 2
+    XCTAssertNil(clip.steadinessScore)
+    let suggestion = try XCTUnwrap(clip.suggestion())
+    let camera = try XCTUnwrap(suggestion.findings.first { $0.title == "Camera" })
+    XCTAssertEqual(camera.text, "Check again")
+    XCTAssertNil(camera.detail)
+    XCTAssertFalse(suggestion.strengths.contains("steady camera"))
+  }
+
+  @MainActor
+  func testCheckAllClipsCoversTheWholeProjectAndReportsMissingFiles() async throws {
+    let project = ClipVaultProject(
+      name: "Test", projectFolderPath: "/tmp/none-\(UUID().uuidString)",
+      clips: ["A.MP4", "B.MP4", "C.MP4"].map { analyzed($0, [section(0)]) })
+    let vm = LibraryViewModel(project: project)
+    vm.selectedClipID = project.clips[0].id
+    vm.selectedClipIDs = [project.clips[0].id]
+    vm.analyzeAllClips()
+    for _ in 0..<200 where vm.isAnalyzing { try await Task.sleep(nanoseconds: 20_000_000) }
+    XCTAssertFalse(vm.isAnalyzing)
+    XCTAssertNil(vm.analysisProgress)
+    XCTAssertTrue(vm.operationError?.hasPrefix("3 clips could not be checked") == true, vm.operationError ?? "no message")
+  }
+
   func testLongClipsAreCheckedInMorePlaces() {
     XCTAssertEqual(VideoQualityService.sectionCount(mode: .balanced, duration: 60), 12)
     XCTAssertEqual(VideoQualityService.sectionCount(mode: .balanced, duration: 3600), 40)
-    XCTAssertEqual(VideoQualityService.sectionCount(mode: .fast, duration: 3600), 10)
+    XCTAssertEqual(VideoQualityService.sectionCount(mode: .fast, duration: 3600), 20)
     XCTAssertEqual(VideoQualityService.sectionCount(mode: .fast, duration: 3), 1)
   }
 
@@ -329,6 +356,7 @@ final class VideoQualityTests: XCTestCase {
   private func analyzed(_ name: String, _ sections: [VideoSection]) -> Clip {
     var clip = makeClip(name)
     clip.analysisStatus = .complete
+    clip.analysisVersion = Clip.currentAnalysisVersion
     clip.sections = sections
     return clip
   }

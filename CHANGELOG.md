@@ -113,6 +113,10 @@ All notable changes to this project are documented here. The format follows
   published GitHub Release.
 
 ### Fixed
+- Check All Clips only checked the selected clip. It now checks the whole project.
+- Clips checked by an older version no longer show their old shake result as if it were
+  current. The right panel says so, shows progress while checking, and reports files it
+  cannot find. A clip with steady and shaky parts is no longer just called Steady.
 - Settings opened from a project has a Done button and closes with Esc. There was no
   way out of it before.
 - Ratings, tags and notes changed during Resume, Retry Backups or local analysis

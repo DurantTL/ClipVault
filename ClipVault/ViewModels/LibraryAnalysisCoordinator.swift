@@ -1,5 +1,12 @@
 import Foundation
 
+/// Which clip is being checked, and how far along the whole run is.
+struct AnalysisProgress: Equatable {
+  var clipID: UUID
+  var number: Int
+  var total: Int
+}
+
 /// Local analysis collaborator for `LibraryViewModel`.
 /// Analysis runs only on copied project media and never auto-applies
 /// suggested ratings over a human decision.
@@ -44,6 +51,8 @@ final class LibraryAnalysisCoordinator {
     resolvedMediaURL: @escaping (Clip) -> URL?,
     replaceClip: @escaping (UUID, Clip) -> Void,
     save: @escaping () -> Void,
+    progress: @escaping (AnalysisProgress) -> Void = { _ in },
+    missing: @escaping (Int) -> Void = { _ in },
     finished: @escaping () -> Void = {}
   ) {
     let tuning = AppSettings().performanceTuning()
@@ -54,12 +63,18 @@ final class LibraryAnalysisCoordinator {
     analysisTask = Task(priority: tuning.backgroundPriority) { [weak self] in
       defer { finished() }
       guard let self else { return }
-      for id in orderedIDs {
+      var notFound = 0
+      defer { if notFound > 0, !Task.isCancelled { missing(notFound) } }
+      for (index, id) in orderedIDs.enumerated() {
         if Task.isCancelled { break }
         let current = project()
         guard let clip = current.clips.first(where: { $0.id == id }) else { continue }
         guard clip.copyStatus != .pending, clip.copyStatus != .copying else { continue }
-        guard let mediaURL = resolvedMediaURL(clip) else { continue }
+        guard let mediaURL = resolvedMediaURL(clip) else {
+          notFound += 1
+          continue
+        }
+        progress(AnalysisProgress(clipID: id, number: index + 1, total: orderedIDs.count))
         // Use where the file is now; a drive can remount under another path.
         var input = clip
         input.currentPath = mediaURL.path
