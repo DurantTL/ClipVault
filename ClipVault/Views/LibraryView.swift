@@ -10,6 +10,7 @@ struct LibraryView: View {
   @AppStorage("libraryShowsViewer") private var showsViewer = false
   @State private var newFolder = ""
   @State private var showingSuggestions = false
+  @State private var showingBestClips = false
   @State private var showingAssistants = false
   @State private var showingTakes = false
   @State private var showingSettings = false
@@ -35,6 +36,7 @@ struct LibraryView: View {
     }
     .onChange(of: viewModeRaw) { if isSimple { showAllClips() } }
     .sheet(isPresented: $showingSuggestions) { SuggestedRatingsView(vm: viewModel) }
+    .sheet(isPresented: $showingBestClips) { BestClipsView(vm: viewModel) }
     .sheet(isPresented: $showingTakes) { SimilarTakesView(vm: viewModel) }
     .sheet(isPresented: $showingAssistants) { AssistantsView(vm: viewModel) }
     .sheet(isPresented: $showingSettings) { SettingsView() }
@@ -137,10 +139,9 @@ struct LibraryView: View {
       }
       .foregroundStyle(Color.brandInk)
       .frame(minWidth: 130, alignment: .leading)
-      LibrarySearchField(vm: viewModel).frame(minWidth: 160, maxWidth: 380)
+      LibrarySearchField(vm: viewModel).frame(minWidth: 120, maxWidth: 380)
       if viewModel.isAnalyzing {
-        ProgressView().controlSize(.small)
-        Text("Checking clips…").font(.callout).foregroundStyle(.secondary)
+        ProgressView().controlSize(.small).help("Checking clips…")
       }
       Spacer(minLength: 0)
       if !isSimple {
@@ -153,6 +154,7 @@ struct LibraryView: View {
         .fixedSize()
       }
       Group {
+        Button("Best Clips") { showingBestClips = true }
         Button("Similar Takes") { showingTakes = true }
         Button("Suggested Ratings") { showingSuggestions = true }
       }

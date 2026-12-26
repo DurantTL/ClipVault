@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Best Clips: a ranked short list of the best filmed clips, with reasons, one from each
+  group of similar takes. Clips you rejected are left out, and nothing is rated until
+  you choose.
 - A new look on every screen, in light and dark: one teal palette that matches the
   app icon, clearer headings and larger main buttons. "Standard" is a new accent
   color and the default; a color you chose in Settings is kept.
@@ -45,6 +48,8 @@ All notable changes to this project are documented here. The format follows
   dismissed, so nothing is forgotten before a card is formatted.
 
 ### Changed
+- The inspector shows the check results right under the rating, in plain words with
+  problems first. The numbers are under Measurements, and every card can be folded.
 - Switching between Simple and Full is faster. The toolbar now has the same buttons in
   both views, and Filter, Sort, thumbnail size, Batch, Export, Undo, Settings and the
   other Full controls are in a row under the project name.

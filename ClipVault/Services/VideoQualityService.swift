@@ -325,6 +325,8 @@ struct ClipSuggestion: Equatable {
   var strengths: [String]
   var concerns: [String]
   var bestPart: ClosedRange<Double>?
+  /// Every check in plain words, including ones left out of the rating.
+  var findings: [ClipFinding] = []
 
   var reason: String {
     var parts: [String] = []
@@ -416,11 +418,20 @@ extension Clip {
 
     note(priorities.sound, soundScore, good: "clear sound", bad: "sound problem")
 
+    let findings = ClipFinding.sorted([
+      .judged("Focus", icon: "camera.metering.spot", score: sharp, good: "Sharp", fair: "Usable", problem: "Soft"),
+      .judged("Camera", icon: "video", score: steady, good: "Steady", fair: "Some movement", problem: "Shaky"),
+      .judged(
+        "Light", icon: "sun.max", score: light, good: "Good", fair: "Acceptable",
+        problem: average < 0.45 ? "Too dark" : "Too bright"),
+      faceFinding, soundFinding,
+    ])
+
     let unusable = priorities.sharp && priorities.steady && (sharp ?? 100) < 30 && (steady ?? 100) < 30
     return ClipSuggestion(
       stars: unusable ? 1 : ClipSuggestion.stars(forQuality: quality),
       quality: quality, strengths: strengths, concerns: concerns,
-      bestPart: bestPart(priorities: priorities, typicalBrightness: typicalBrightness))
+      bestPart: bestPart(priorities: priorities, typicalBrightness: typicalBrightness), findings: findings)
   }
 
   /// The longest run of good parts. Nil for short clips, for clips that are

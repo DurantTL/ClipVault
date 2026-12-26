@@ -71,6 +71,8 @@ Still manual only (needs real media, hardware, or relaunch): thumbnail generatio
 - [ ] Close the window during a Simple copy: the project opens when the copy ends
 - [ ] Home, New Ingest, library and Settings are readable in light and in dark
 - [ ] Review: Reject / Maybe / Keep moves to the next unrated clip; space plays and pauses; number keys rate
+- [ ] Best Clips: the list makes sense for footage you know, similar takes appear once, and Keep, Keep all, Undo and Not this one work
+- [ ] Right panel in Full: problems are listed first, and folded cards stay folded when you select another clip or reopen the app
 - [ ] Suggested Ratings: compare with 10-20 clips you know are good, shaky or soft, and note where it is wrong
 - [ ] A tripod shot and a smooth pan score as steady; handheld walking does not
 - [ ] "Best part" starts playback at the right place

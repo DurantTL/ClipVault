@@ -4,6 +4,7 @@ import SwiftUI
 struct ClipInspectorView: View {
   let clip: Clip?
   @ObservedObject var vm: LibraryViewModel
+  @AppStorage("inspectorShowsMeasurements") private var showsMeasurements = false
 
   var body: some View {
     ScrollView {
@@ -55,23 +56,7 @@ struct ClipInspectorView: View {
   }
 
   @ViewBuilder private func metadataSections(_ clip: Clip) -> some View {
-    inspectorCard("Technical Metadata", systemImage: "waveform.path.ecg.rectangle") {
-      InfoRow("Duration", DurationFormatterUtil.string(clip.duration))
-      InfoRow("Size", FileSizeFormatterUtil.string(clip.fileSize))
-      InfoRow("Resolution", "\(clip.width.map(String.init) ?? "?") × \(clip.height.map(String.init) ?? "?")")
-      InfoRow("Frame Rate", clip.frameRate.map { String(format: "%.2f", $0) } ?? "?")
-      InfoRow("Codec", clip.codec ?? "Unavailable")
-      if clip.destinationRecords.isEmpty {
-        InfoRow("Verification", clip.verificationStatus.rawValue.capitalized)
-      } else {
-        ForEach(clip.destinationRecords) { record in
-          InfoRow(record.role.label, record.statusText)
-        }
-      }
-      InfoRow("Audio", clip.hasAudio == true ? "Has Audio" : "No Audio / Unknown")
-      InfoRow("Shot Time", clip.effectiveShotTime.map { DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .medium) } ?? "Unavailable")
-      InfoRow("Shot Time Source", clip.manualShotTime == nil ? clip.shotTimeSource.label : ShotTimeSource.manual.label)
-    }
+    inspectorCard("Picture and Sound", systemImage: "checklist") { analysis(clip) }
 
     inspectorCard("Production Metadata", systemImage: "tag") {
       editable("Title", \.title)
@@ -105,61 +90,29 @@ struct ClipInspectorView: View {
       Toggle("Social Clip Candidate", isOn: bind(\.isSocialClipCandidate))
     }
 
-    inspectorCard("Analysis", systemImage: "waveform.and.magnifyingglass") {
-      let suggestion = vm.project.suggestions()[clip.id]
-      InfoRow("Analysis Status", clip.needsNewAnalysis ? "Older check, analyze again" : clip.analysisStatus.label)
-      InfoRow("Quality Score", analysisValue(suggestion?.quality ?? clip.analysisQualityScore))
-      InfoRow("Suggested Rating", (suggestion?.stars ?? clip.suggestedRating).map { "\($0) of 5" } ?? "Not analyzed")
-      if let suggestion {
-        Text(suggestion.reason).font(.caption)
-        if let best = suggestion.bestPart, let text = suggestion.bestPartText {
-          Button(text, systemImage: "play.fill") { vm.play(clip, from: best.lowerBound) }
-            .controlSize(.small)
+    inspectorCard("Technical Metadata", systemImage: "waveform.path.ecg.rectangle") {
+      InfoRow("Duration", DurationFormatterUtil.string(clip.duration))
+      InfoRow("Size", FileSizeFormatterUtil.string(clip.fileSize))
+      InfoRow("Resolution", "\(clip.width.map(String.init) ?? "?") × \(clip.height.map(String.init) ?? "?")")
+      InfoRow("Frame Rate", clip.frameRate.map { String(format: "%.2f", $0) } ?? "?")
+      InfoRow("Codec", clip.codec ?? "Unavailable")
+      if clip.destinationRecords.isEmpty {
+        InfoRow("Verification", clip.verificationStatus.rawValue.capitalized)
+      } else {
+        ForEach(clip.destinationRecords) { record in
+          InfoRow(record.role.label, record.statusText)
         }
       }
-      if let suggested = suggestion?.stars ?? clip.suggestedRating, suggested != clip.rating {
-        Button("Apply Suggested Rating (\(suggested)★)") { vm.setRating(suggested) }
-          .controlSize(.small)
-      }
-      InfoRow("Focus", analysisValue(clip.focusScore, suffix: clip.focusWarning ? " — Possibly Out of Focus" : " — Sharp/Usable"))
-      InfoRow("Stability", analysisValue(clip.stabilityScore, suffix: clip.possiblyShaky ? " — Possibly Shaky" : " — Stable"))
-      InfoRow("Brightness", analysisValue(clip.brightnessScore, suffix: exposureLabel(clip)))
-      InfoRow("Contrast", analysisValue(clip.contrastScore, suffix: (clip.contrastScore ?? 100) < 18 ? " — Low Contrast" : ""))
-      InfoRow("White Balance", whiteBalanceLabel(clip))
-      InfoRow("Faces", clip.maxFaceCount.map { "\($0) detected" } ?? "Not analyzed")
-      InfoRow("Unique Face Appearances", clip.uniqueFaceAppearanceCount.map { "\($0) estimated locally" } ?? "Not analyzed")
-      InfoRow("Sound", clip.audioHealth?.summary ?? (clip.hasAudio == false ? "No sound track" : "Not analyzed"))
-      if let channels = clip.audioHealth?.channels {
-        ForEach(channels.indices, id: \.self) { index in
-          let channel = channels[index]
-          InfoRow(
-            "Channel \(index + 1)",
-            String(
-              format: "average %.0f dB, peak %.0f dB, %.0f%% silent", channel.average, channel.peak,
-              channel.silentShare * 100))
-        }
-      }
-      InfoRow("Face Visibility", analysisValue(clip.faceVisibilityScore, suffix: clip.lowFaceVisibility ? " — Low Face Visibility" : ""))
-      InfoRow("Sampled Frames", clip.sampledFrameCount.map(String.init) ?? "Not analyzed")
-      TagCloud(tags: analysisBadges(for: clip))
-      HStack {
-        Button("Analyze This Clip") { vm.analyzeSelectedClip() }
-        Button("Reanalyze This Clip") { vm.analyzeSelectedClip() }
-      }
-      HStack {
-        Button("Analyze Visible Clips") { vm.analyzeVisibleClips() }
-        Button("Analyze All Clips") { vm.analyzeLocally(mode: .fast) }
-      }
-      Text("Local analysis is offline and may flag intentionally soft, dark, or moving shots as possible issues.")
-        .font(.caption)
-        .foregroundStyle(.secondary)
+      InfoRow("Audio", clip.hasAudio == true ? "Has Audio" : "No Audio / Unknown")
+      InfoRow("Shot Time", clip.effectiveShotTime.map { DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .medium) } ?? "Unavailable")
+      InfoRow("Shot Time Source", clip.manualShotTime == nil ? clip.shotTimeSource.label : ShotTimeSource.manual.label)
     }
 
-    inspectorCard("Automatic Tags", systemImage: "sparkles") {
+    inspectorCard("Automatic Tags", systemImage: "sparkles", startsOpen: false) {
       TagCloud(tags: clip.automaticTags)
     }
 
-    inspectorCard("Paths", systemImage: "folder") {
+    inspectorCard("Paths", systemImage: "folder", startsOpen: false) {
       Text("Source: \(clip.originalSourcePath)")
         .font(.caption)
         .textSelection(.enabled)
@@ -181,9 +134,84 @@ struct ClipInspectorView: View {
     }
   }
 
-  private func analysisValue(_ value: Double?, suffix: String = "") -> String {
-    guard let value else { return "Not analyzed" }
-    return String(format: "%.0f / 100%@", value, suffix)
+  /// What to know first, then each check with problems on top, then the numbers.
+  @ViewBuilder private func analysis(_ clip: Clip) -> some View {
+    if let suggestion = vm.project.suggestions()[clip.id] {
+      HStack(spacing: 8) {
+        StatusBadge(status: CullStatus.status(forRating: suggestion.stars))
+        Text("Suggested: \(suggestion.stars) of 5").font(.callout.bold())
+        Spacer(minLength: 0)
+        if suggestion.stars != clip.rating {
+          Button("Use") { vm.applyRatings([clip.id: suggestion.stars]) }
+            .help("Rate this clip \(suggestion.stars) of 5")
+        }
+      }
+      if let best = suggestion.bestPart, let text = suggestion.bestPartText {
+        Button(text, systemImage: "play.fill") { vm.play(clip, from: best.lowerBound) }
+      }
+      Divider()
+      ForEach(suggestion.findings) { FindingRow(finding: $0) }
+      if clip.needsNewAnalysis {
+        Text("Checked by an earlier version. Check it again for complete results.").font(.caption)
+      }
+    } else {
+      Text(noResults(clip)).font(.callout).foregroundStyle(.secondary)
+    }
+    HStack {
+      Button(clip.analysisStatus == .complete ? "Check Again" : "Check This Clip") { vm.analyzeSelectedClip() }
+      Menu("More Clips") {
+        Button("Check Visible Clips") { vm.analyzeVisibleClips() }
+        Button("Check All Clips") { vm.analyzeLocally(mode: .fast) }
+      }
+      .fixedSize()
+    }
+    .disabled(vm.isAnalyzing)
+    if clip.analysisStatus == .complete {
+      DisclosureGroup("Measurements", isExpanded: $showsMeasurements) { measurements(clip) }
+        .font(.callout)
+    }
+    Text("Checked on this Mac. A shot made soft, dark or shaky on purpose can be marked as a problem.")
+      .font(.caption)
+      .foregroundStyle(.secondary)
+  }
+
+  private func noResults(_ clip: Clip) -> String {
+    switch clip.analysisStatus {
+    case .analyzing: return "Checking this clip…"
+    case .failed: return "This clip could not be checked."
+    case .complete: return "Checked by an earlier version. Check it again to see results."
+    case .notAnalyzed, .canceled: return "Not checked yet."
+    }
+  }
+
+  @ViewBuilder private func measurements(_ clip: Clip) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      InfoRow("Quality", number(vm.project.suggestions()[clip.id]?.quality ?? clip.analysisQualityScore))
+      InfoRow("Focus", number(clip.sharpnessScore ?? clip.focusScore))
+      InfoRow("Steadiness", number(clip.steadinessScore ?? clip.stabilityScore))
+      InfoRow("Brightness", number(clip.brightnessScore))
+      InfoRow("Contrast", number(clip.contrastScore))
+      InfoRow("White Balance", whiteBalanceLabel(clip))
+      InfoRow("Most Faces at Once", clip.maxFaceCount.map(String.init) ?? "Not measured")
+      InfoRow("Different Faces", clip.uniqueFaceAppearanceCount.map { "About \($0)" } ?? "Not measured")
+      InfoRow("Face Visibility", clip.hasFaces ? number(clip.faceVisibilityScore) : "No faces")
+      if let channels = clip.audioHealth?.channels {
+        ForEach(channels.indices, id: \.self) { index in
+          let channel = channels[index]
+          InfoRow(
+            "Channel \(index + 1)",
+            String(
+              format: "average %.0f dB, peak %.0f dB, %.0f%% silent", channel.average, channel.peak,
+              channel.silentShare * 100))
+        }
+      }
+      InfoRow("Frames Checked", clip.sampledFrameCount.map(String.init) ?? "Not measured")
+    }
+    .padding(.top, 8)
+  }
+
+  private func number(_ value: Double?) -> String {
+    value.map { String(format: "%.0f of 100", $0) } ?? "Not measured"
   }
 
   private func whiteBalanceLabel(_ clip: Clip) -> String {
@@ -194,36 +222,10 @@ struct ClipInspectorView: View {
     return "\(prefix)\(kelvin)K, \(level) Confidence"
   }
 
-  private func exposureLabel(_ clip: Clip) -> String {
-    if (clip.brightnessScore ?? 50) < 25 { return " — Dark Clip" }
-    if (clip.brightnessScore ?? 50) > 82 { return " — Bright Clip" }
-    return " — Balanced Exposure"
-  }
-
-  private func analysisBadges(for clip: Clip) -> [String] {
-    [
-      clip.focusWarning ? "Possibly Out of Focus" : nil,
-      clip.stabilityScore == nil ? nil : (clip.possiblyShaky ? "Possibly Shaky" : "Stable"),
-      clip.hasFaces ? "Faces" : nil,
-      clip.possibleGroupShot ? "Group Shot" : nil,
-      (clip.brightnessScore ?? 50) > 82 ? "Bright Clip" : nil,
-      (clip.contrastScore ?? 100) < 18 ? "Low Contrast" : nil,
-      clip.whiteBalanceKelvin == nil ? nil : "Approx. WB"
-    ].compactMap { $0 }
-  }
-
   private func inspectorCard<Content: View>(
-    _ title: String,
-    systemImage: String,
-    @ViewBuilder content: () -> Content
+    _ title: String, systemImage: String, startsOpen: Bool = true, @ViewBuilder content: () -> Content
   ) -> some View {
-    CardContainer {
-      VStack(alignment: .leading, spacing: 10) {
-        Label(title, systemImage: systemImage)
-          .font(.headline)
-        content()
-      }
-    }
+    InspectorCard(title: title, systemImage: systemImage, startsOpen: startsOpen, content: content())
   }
 
   private func bind<Value>(_ keyPath: WritableKeyPath<Clip, Value>) -> Binding<Value> {
@@ -254,6 +256,70 @@ struct ClipInspectorView: View {
       )
     )
     .textFieldStyle(.roundedBorder)
+  }
+}
+
+/// A card that folds away and stays that way for every clip.
+private struct InspectorCard<Content: View>: View {
+  let title: String
+  let systemImage: String
+  let content: Content
+  @AppStorage private var isOpen: Bool
+
+  init(title: String, systemImage: String, startsOpen: Bool, content: Content) {
+    self.title = title
+    self.systemImage = systemImage
+    self.content = content
+    _isOpen = AppStorage(wrappedValue: startsOpen, "inspectorOpen.\(title)")
+  }
+
+  var body: some View {
+    CardContainer {
+      VStack(alignment: .leading, spacing: 10) {
+        Button { isOpen.toggle() } label: {
+          HStack {
+            Label(title, systemImage: systemImage).font(.headline)
+            Spacer()
+            Image(systemName: isOpen ? "chevron.down" : "chevron.right").foregroundStyle(Color.brandMuted)
+          }
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isOpen ? "Open" : "Closed")
+        if isOpen { content }
+      }
+    }
+  }
+}
+
+private struct FindingRow: View {
+  let finding: ClipFinding
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Image(systemName: finding.level == .problem ? "exclamationmark.triangle.fill" : finding.icon)
+        .frame(width: 18)
+      Text(finding.title)
+      Spacer(minLength: 8)
+      Text(finding.text)
+        .fontWeight(finding.level == .problem ? .bold : .regular)
+        .multilineTextAlignment(.trailing)
+      if let score = finding.score {
+        BrandProgressBar(value: score / 100, height: 6).frame(width: 44)
+      }
+    }
+    .font(.callout)
+    .foregroundStyle(color)
+    .accessibilityElement(children: .combine)
+  }
+
+  private var color: Color {
+    switch finding.level {
+    case .problem: return .brandWarning
+    case .good: return .brandText
+    case .fair: return .brandInk
+    case .notJudged: return .brandMuted
+    }
   }
 }
 

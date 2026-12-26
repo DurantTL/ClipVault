@@ -106,6 +106,7 @@ final class ScreenTests: XCTestCase {
     let vm = LibraryViewModel(project: try makeProject("Worship service"))
     try draw(SuggestedRatingsView(vm: vm), "ratings")
     try draw(SimilarTakesView(vm: vm), "takes")
+    try draw(BestClipsView(vm: vm), "best")
     try draw(OnboardingView(finish: {}), "welcome", size: NSSize(width: 560, height: 500))
   }
 

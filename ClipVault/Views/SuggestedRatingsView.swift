@@ -40,7 +40,9 @@ struct SuggestedRatingsView: View {
       }
       .padding(22)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      priorities
+      RatingPrioritiesPanel(
+        vm: vm,
+        note: "Change these and the suggestions update. They are advice only, and can be wrong about a shot you made soft, dark or shaky on purpose.")
     }
     .frame(minWidth: 960, idealWidth: 1080, minHeight: 620, idealHeight: 720)
     .buttonStyle(.brandSecondary)
@@ -155,8 +157,14 @@ struct SuggestedRatingsView: View {
     }
     .disabled(locked)
   }
+}
 
-  private var priorities: some View {
+/// Which checks count for this project. Shared by Suggested Ratings and Best Clips.
+struct RatingPrioritiesPanel: View {
+  @ObservedObject var vm: LibraryViewModel
+  let note: String
+
+  var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("What matters for this project?").font(.title3.bold())
       Toggle("Sharp picture", isOn: priority(\.sharp))
@@ -166,7 +174,7 @@ struct SuggestedRatingsView: View {
       Divider()
       Text("Extra").font(.headline)
       Toggle("Clear sound", isOn: priority(\.sound))
-      Text("Change these and the suggestions update. They are advice only, and can be wrong about a shot you made soft, dark or shaky on purpose.")
+      Text(note)
         .font(.callout)
         .foregroundStyle(.secondary)
       Spacer()
