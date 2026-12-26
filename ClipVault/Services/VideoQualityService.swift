@@ -98,19 +98,17 @@ enum FrameMath {
 /// Measures parts of a copied clip from short runs of consecutive frames.
 struct VideoQualityService {
   /// How many parts of a clip are checked in each mode.
-  /// Long clips get more, so an hour is not judged by a few moments.
+  /// Short clips are covered from end to end in steps of about two seconds, so
+  /// the times given are useful. Long clips get more places than short ones.
   static func sectionCount(mode: LocalAnalysisMode, duration: Double) -> Int {
     let limit: Int
-    var spacing = 5.0
     switch mode {
     case .off: return 0
-    case .fast: limit = max(4, min(10, Int(duration / 180)))
-    case .balanced: limit = max(12, min(40, Int(duration / 60)))
-    case .detailed:
-      limit = max(30, min(90, Int(duration / 40)))
-      spacing = 3
+    case .fast: limit = max(12, min(20, Int(duration / 120)))
+    case .balanced: limit = max(20, min(40, Int(duration / 60)))
+    case .detailed: limit = max(45, min(90, Int(duration / 40)))
     }
-    return max(1, min(limit, Int(duration / spacing)))
+    return max(1, min(limit, Int(duration / 2)))
   }
 
   func sections(for url: URL, mode: LocalAnalysisMode, duration: Double) async throws -> [VideoSection] {
@@ -126,7 +124,8 @@ struct VideoQualityService {
       try Task.checkCancellation()
       let start = Double(index) * length
       if let section = try measure(
-        asset: asset, track: track, frameRate: rate > 0 ? rate : 30, start: start, end: start + length) {
+        asset: asset, track: track, frameRate: rate > 0 ? rate : 30, start: start, end: start + length,
+        duration: duration) {
         sections.append(section)
       }
     }
@@ -134,11 +133,12 @@ struct VideoQualityService {
   }
 
   private func measure(
-    asset: AVAsset, track: AVAssetTrack, frameRate: Double, start: Double, end: Double
+    asset: AVAsset, track: AVAssetTrack, frameRate: Double, start: Double, end: Double, duration: Double
   ) throws -> VideoSection? {
-    // Long enough to see a slow sway go back and forth.
-    let window = min(3, end - start)
-    let from = (start + end - window) / 2
+    // Long enough to see a slow sway go back and forth, so in short clips it
+    // reaches a little into the parts on either side.
+    let window = min(3, duration)
+    let from = max(0, min(duration - window, (start + end - window) / 2))
     let reader = try AVAssetReader(asset: asset)
     reader.timeRange = CMTimeRange(
       start: CMTime(seconds: from, preferredTimescale: 6000),
@@ -282,9 +282,13 @@ extension Clip {
   }
 
   var sharpnessScore: Double? { Self.clipScore(sections.compactMap(\.sharpness)) }
-  var steadinessScore: Double? { Self.clipScore(sections.compactMap(\.steadiness)) }
+  /// Before version 3 shake could not be trusted, and version 3 looked at too few
+  /// moments to give times, so older numbers are not shown or used.
+  var steadinessScore: Double? {
+    needsNewAnalysis ? nil : Self.clipScore(sections.compactMap(\.steadiness))
+  }
 
-  static let currentAnalysisVersion = 3
+  static let currentAnalysisVersion = 4
 
   /// Analyzed by an earlier version, which did not make all of today's checks.
   var needsNewAnalysis: Bool { analysisStatus == .complete && analysisVersion < Self.currentAnalysisVersion }
@@ -348,42 +352,100 @@ extension Clip {
       bestPart: bestPart(priorities: priorities, typicalBrightness: typicalBrightness), findings: findings)
   }
 
-  /// Where the camera shakes, joined up when parts follow each other. Empty when
-  /// the whole clip is shaky, since there is then no part to point at.
-  var shakyParts: [ClosedRange<Double>] {
+  private static let shakyLimit = 35.0
+
+  /// Sections that pass the test, joined up when they follow each other. Empty
+  /// when that is the whole clip, since there is then no part to point at.
+  private func parts(where passes: (VideoSection) -> Bool) -> [ClosedRange<Double>] {
     var result: [ClosedRange<Double>] = []
     var joins = false
     for section in sections {
-      let shaky = (section.steadiness ?? 100) < 35
-      if shaky, joins, let last = result.popLast() {
+      let included = passes(section)
+      if included, joins, let last = result.popLast() {
         result.append(last.lowerBound...section.end)
-      } else if shaky {
+      } else if included {
         result.append(section.start...section.end)
       }
-      joins = shaky
+      joins = included
     }
     if result.count == 1, let only = result.first, only.lowerBound == sections.first?.start,
       only.upperBound == sections.last?.end { return [] }
     return result
   }
 
+  /// Where the camera shakes.
+  var shakyParts: [ClosedRange<Double>] {
+    parts { ($0.steadiness ?? 100) < Self.shakyLimit }
+  }
+
+  /// Where the camera is steadiest. A clip that is about the same throughout
+  /// still gets its best moment. Empty when all of the clip is steady.
+  var steadiestParts: [ClosedRange<Double>] {
+    let scores = sections.compactMap(\.steadiness)
+    guard sections.count > 1, let best = scores.max(), let worst = scores.min(), worst < 70 else { return [] }
+    // A part listed as shaky is not also listed here, unless everything is shaky.
+    let least = best < Self.shakyLimit ? best - 15 : max(Self.shakyLimit, best - 15)
+    let found = parts { ($0.steadiness ?? -1) >= max(0, least) }
+    return found.isEmpty ? moment(best) : found
+  }
+
+  private func moment(_ score: Double) -> [ClosedRange<Double>] {
+    sections.first { $0.steadiness == score }.map { [$0.start...$0.end] } ?? []
+  }
+
+  /// The camera's result, always with times unless the clip is one short moment.
   private var cameraFinding: ClipFinding {
     var finding = ClipFinding.judged(
       "Camera", icon: "video", score: steadinessScore, good: "Steady", fair: "Some movement", problem: "Shaky")
-    let parts = shakyParts
-    guard !parts.isEmpty else { return finding }
+    if needsNewAnalysis {
+      finding.text = "Check again"
+      return finding
+    }
+    let scores = sections.compactMap(\.steadiness)
+    guard let best = scores.max(), let worst = scores.min(), sections.count > 1 else { return finding }
+    if worst >= 70 {
+      finding.goodDetail = "Steady all the way through"
+      return finding
+    }
+    let shaky = shakyParts
+    if best < Self.shakyLimit {
+      finding.detail = "Shaky all the way through, worst: \(times(moment(worst)))"
+    } else if shaky.isEmpty {
+      finding.detail = "Most movement: \(times(moment(worst)))"
+    } else {
+      finding.detail = "Shaky: \(times(shaky))"
+      // The score leans toward the better half, which must not hide the rest.
+      let share = Double(scores.filter { $0 < Self.shakyLimit }.count) / Double(scores.count)
+      if share >= 1.0 / 3 {
+        finding.level = .problem
+        finding.text = "Shaky in places"
+      } else if finding.level == .good {
+        finding.level = .fair
+        finding.text = "Mostly steady"
+      }
+    }
+    // With one score everywhere, best and worst would be the same moment.
+    if best > worst { finding.goodDetail = "\(best >= 70 ? "Steadiest" : "Least shaky"): \(times(steadiestParts))" }
+    return finding
+  }
+
+  /// The three longest parts, in the order they come in the clip.
+  private func times(_ parts: [ClosedRange<Double>]) -> String {
     // In a long clip only the middle of each part is looked at, so one part on
     // its own is given as a spot and not as a whole minute.
     let single = (sections.first.map { $0.end - $0.start } ?? 0) + 0.5
-    var text = parts.prefix(3).map { part in
+    let shown = parts
+      .sorted { ($0.upperBound - $0.lowerBound, $1.lowerBound) > ($1.upperBound - $1.lowerBound, $0.lowerBound) }
+      .prefix(3)
+      .sorted { $0.lowerBound < $1.lowerBound }
+    var text = shown.map { part in
       let length = part.upperBound - part.lowerBound
       return length > 10 && length <= single
         ? "near \(ClipSuggestion.clock(part.lowerBound + length / 2))"
         : "\(ClipSuggestion.clock(part.lowerBound)) to \(ClipSuggestion.clock(part.upperBound))"
     }.joined(separator: ", ")
     if parts.count > 3 { text += " and \(parts.count - 3) more" }
-    finding.detail = "Shaky: \(text)"
-    return finding
+    return text
   }
 
   /// The longest run of good parts. Nil for short clips, for clips that are
@@ -393,7 +455,7 @@ extension Clip {
     let scores = sections.map { section -> Double in
       var parts: [(Double, Double)] = []
       if priorities.sharp, let value = section.sharpness { parts.append((value, 0.40)) }
-      if priorities.steady, let value = section.steadiness { parts.append((value, 0.35)) }
+      if priorities.steady, !needsNewAnalysis, let value = section.steadiness { parts.append((value, 0.35)) }
       if priorities.light { parts.append((section.light(typicalBrightness: typicalBrightness), 0.25)) }
       let weight = parts.reduce(0) { $0 + $1.1 }
       return weight > 0 ? parts.reduce(0) { $0 + $1.0 * $1.1 } / weight : 0
@@ -411,7 +473,8 @@ extension Clip {
       }
     }
     guard let best, best.count < sections.count else { return nil }
-    return sections[best.lowerBound].start...sections[best.upperBound - 1].end
+    let part = sections[best.lowerBound].start...sections[best.upperBound - 1].end
+    return part.upperBound - part.lowerBound >= 4 ? part : nil
   }
 }
 

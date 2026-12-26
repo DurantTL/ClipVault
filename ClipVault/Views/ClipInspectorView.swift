@@ -136,6 +136,19 @@ struct ClipInspectorView: View {
 
   /// What to know first, then each check with problems on top, then the numbers.
   @ViewBuilder private func analysis(_ clip: Clip) -> some View {
+    if let progress = vm.analysisProgress {
+      HStack(spacing: 8) {
+        ProgressView().controlSize(.small)
+        Text(progress.clipID == clip.id ? "Checking this clip…" : "Checking clip \(progress.number) of \(progress.total)…")
+          .font(.callout.bold())
+        Spacer(minLength: 0)
+        Button("Stop") { vm.cancelAnalysis() }
+      }
+    } else if clip.needsNewAnalysis {
+      Label("These are old results. Check this clip again.", systemImage: "arrow.clockwise.circle.fill")
+        .font(.callout.bold())
+        .foregroundStyle(Color.brandWarning)
+    }
     if let suggestion = vm.project.suggestions()[clip.id] {
       HStack(spacing: 8) {
         StatusBadge(status: CullStatus.status(forRating: suggestion.stars))
@@ -151,23 +164,27 @@ struct ClipInspectorView: View {
       }
       Divider()
       ForEach(suggestion.findings) { FindingRow(finding: $0) }
-      if clip.needsNewAnalysis {
-        Text("Checked by an earlier version. Check it again for complete results.").font(.caption)
-      }
     } else {
       Text(noResults(clip)).font(.callout).foregroundStyle(.secondary)
     }
     HStack {
       Button(clip.analysisStatus == .complete ? "Check Again" : "Check This Clip") { vm.analyzeSelectedClip() }
+        .buttonStyle(
+          BrandButtonStyle(kind: clip.needsNewAnalysis || clip.sections.isEmpty ? .primary : .secondary, size: .compact))
       BrandMenu(title: "More Clips") {
         Button("Check Visible Clips") { vm.analyzeVisibleClips() }
-        Button("Check All Clips") { vm.analyzeLocally(mode: .fast) }
+        Button("Check All Clips") { vm.analyzeAllClips() }
       }
     }
     .disabled(vm.isAnalyzing)
     if clip.analysisStatus == .complete {
       DisclosureGroup("Measurements", isExpanded: $showsMeasurements) { measurements(clip) }
         .font(.callout)
+    }
+    if !clip.sections.isEmpty, !clip.needsNewAnalysis {
+      Text("Looked at \(clip.sections.count) place\(clip.sections.count == 1 ? "" : "s") in this clip.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
     Text("Checked on this Mac. A shot made soft, dark or shaky on purpose can be marked as a problem.")
       .font(.caption)
@@ -187,7 +204,7 @@ struct ClipInspectorView: View {
     VStack(alignment: .leading, spacing: 8) {
       InfoRow("Quality", number(vm.project.suggestions()[clip.id]?.quality ?? clip.analysisQualityScore))
       InfoRow("Focus", number(clip.sharpnessScore ?? clip.focusScore))
-      InfoRow("Steadiness", number(clip.steadinessScore ?? clip.stabilityScore))
+      InfoRow("Steadiness", number(clip.steadinessScore))
       InfoRow("Brightness", number(clip.brightnessScore))
       InfoRow("Contrast", number(clip.contrastScore))
       InfoRow("White Balance", whiteBalanceLabel(clip))
@@ -312,6 +329,12 @@ private struct FindingRow: View {
         Text(detail)
           .font(.caption)
           .foregroundStyle(Color.brandWarning)
+          .padding(.leading, 26)
+      }
+      if let detail = finding.goodDetail {
+        Text(detail)
+          .font(.caption)
+          .foregroundStyle(Color.brandText)
           .padding(.leading, 26)
       }
     }

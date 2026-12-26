@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- The right panel lists the steadiest parts of a clip beside the shaky ones. A clip that is
+  shaky throughout, or much the same throughout, still gets its worst and best moments.
+  Short clips are checked every two seconds from end to end.
 - Best Clips: a ranked short list of the best filmed clips, with reasons, one from each
   group of similar takes. Clips you rejected are left out, and nothing is rated until
   you choose.
@@ -111,6 +114,10 @@ All notable changes to this project are documented here. The format follows
   published GitHub Release.
 
 ### Fixed
+- Check All Clips only checked the selected clip. It now checks the whole project.
+- Clips checked by an older version no longer show their old shake result as if it were
+  current. The right panel says so, shows progress while checking, and reports files it
+  cannot find. A clip with steady and shaky parts is no longer just called Steady.
 - Settings opened from a project has a Done button and closes with Esc. There was no
   way out of it before.
 - Ratings, tags and notes changed during Resume, Retry Backups or local analysis

@@ -111,6 +111,7 @@ struct BatchMetadataEdit {
   @Published internal(set) var isRetryingBackups = false
   @Published internal(set) var copyProgress: IngestProgress?
   @Published internal(set) var isAnalyzing = false
+  @Published internal(set) var analysisProgress: AnalysisProgress?
   var analysisRun = 0
   @Published var searchText = ""
   /// Changes when the space bar should play or pause the picture in the window.

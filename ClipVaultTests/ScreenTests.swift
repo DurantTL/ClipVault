@@ -64,7 +64,13 @@ final class ScreenTests: XCTestCase {
   func testLibraryScreens() throws {
     for mode in ViewMode.allCases {
       UserDefaults.standard.set(mode.rawValue, forKey: ViewMode.storageKey)
-      let vm = LibraryViewModel(project: try makeProject("Worship service"))
+      var project = try makeProject("Worship service")
+      project.clips[2].sections = [88, 90, 12, 85, 60].enumerated().map { index, steadiness in
+        VideoSection(
+          start: Double(index) * 23, end: Double(index + 1) * 23, sharpness: 83, steadiness: steadiness,
+          brightness: 0.45, clipped: 0)
+      }
+      let vm = LibraryViewModel(project: project)
       vm.selectedClipID = vm.project.clips[2].id
       vm.selectedClipIDs = [vm.project.clips[2].id]
       try draw(LibraryView(viewModel: vm, openProject: { _ in }, goHome: {}), "library-\(mode.rawValue)")
