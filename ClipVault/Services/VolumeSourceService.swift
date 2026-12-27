@@ -26,7 +26,9 @@ enum SourceVolumeKind: String, CaseIterable, Identifiable {
 
 enum SourceStructureBadge: String, Codable, Hashable {
   case sony = "Sony Card"
-  case canonDCF = "Canon/DCF"
+  case canon = "Canon Card"
+  case nikon = "Nikon Card"
+  case camera = "Camera Card"
   case genericVideoFolder = "Generic Video Folder"
   case noVideosFound = "No Videos Found"
   case unchecked = "Not Checked"
@@ -160,8 +162,7 @@ final class VolumeSourceService {
     let upper = name.uppercased()
     let cameraNames = ["UNTITLED", "NO NAME", "SONY", "CANON", "EOS_DIGITAL", "NIKON", "LUMIX", "FUJIFILM", "PRIVATE"]
     if cameraNames.contains(where: { upper.contains($0) }) { return true }
-    return fileManager.fileExists(atPath: url.appendingPathComponent("PRIVATE/M4ROOT/CLIP").path)
-      || fileManager.fileExists(atPath: url.appendingPathComponent("DCIM").path)
+    return SourceScanner().detectCardType(source: url) != .generic
   }
 
   private func isCloudSyncedPath(_ path: String) -> Bool {
@@ -170,8 +171,13 @@ final class VolumeSourceService {
   }
 
   private func quickStructureBadge(for url: URL) -> SourceStructureBadge {
-    if fileManager.fileExists(atPath: url.appendingPathComponent("PRIVATE/M4ROOT/CLIP").path) { return .sony }
-    if fileManager.fileExists(atPath: url.appendingPathComponent("DCIM").path) { return .canonDCF }
+    switch SourceScanner().detectCardType(source: url) {
+    case .sony: return .sony
+    case .canon: return .canon
+    case .nikon: return .nikon
+    case .camera: return .camera
+    case .generic: break
+    }
     if containsVideoShallow(in: url) { return .genericVideoFolder }
     return .noVideosFound
   }

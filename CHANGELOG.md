@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Canon and Nikon cards are recognized by name. Nikon N-RAW and R3D NE files are copied
+  as clips with their proxies, and AVCHD recordings are found on other camera cards.
 - The right panel lists the steadiest parts of a clip beside the shaky ones. A clip that is
   shaky throughout, or much the same throughout, still gets its worst and best moments.
   Short clips are checked every two seconds from end to end.
@@ -114,6 +116,11 @@ All notable changes to this project are documented here. The format follows
   published GitHub Release.
 
 ### Fixed
+- Movies outside `DCIM` were missed on cards that also had a `DCIM` folder, such as Canon
+  `XFVC`, `CRM` and `CONTENTS`. The whole card is scanned now.
+- Phones, drones and other cameras are no longer tagged as Canon.
+- A project folder that was copied elsewhere saved its changes into the original project.
+- Transfer reports (MHL) listed the old location of clips moved in the library.
 - Small faces in wide and crowd shots are no longer marked as a problem. The right panel
   says "Group shot" or "Small, wide shot", and the tag is now Small Faces.
 - Check All Clips only checked the selected clip. It now checks the whole project.
@@ -171,6 +178,13 @@ All notable changes to this project are documented here. The format follows
 - Recent project rows now have a stable, path-based identity.
 - `PlayerViewModel` is `@MainActor`; preview debug logging is off by default
   (`defaults write <bundle id> previewDebugLogging -bool YES` to enable).
+
+### Security
+- Moving and resuming only touch files inside the project and the source, whatever a
+  project file says.
+- Spreadsheet reports cannot carry formulas from file names or notes. The exported project
+  data no longer includes saved folder permissions, and system logs hide file names.
+- Check for Updates only opens secure GitHub pages.
 
 ### Changed
 - Verification stays on the fast size check by default, but the guarantee is now

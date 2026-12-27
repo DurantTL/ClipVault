@@ -155,7 +155,12 @@ final class LibraryExportCoordinator {
     panel.nameFieldStringValue = "\(AppBrand.appName)-Project-Metadata.json"
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
-      try JSONEncoder().encode(project).write(to: url, options: .atomic)
+      // Saved folder permissions are only useful on this Mac.
+      var shared = project
+      shared.sourceBookmarkData = nil
+      shared.destinationBookmarkData = nil
+      shared.projectFolderBookmarkData = nil
+      try JSONEncoder().encode(shared).write(to: url, options: .atomic)
     } catch {
       setError(StorageRecovery.message(for: error, operation: .export))
     }
@@ -177,7 +182,7 @@ final class LibraryExportCoordinator {
     let columns = csvColumns(for: kind, suggestions: suggestions)
     let header = columns.map(\.title).joined(separator: ",")
     let rows = clips.map { clip in
-      columns.map { escapeCSV($0.value(clip)) }.joined(separator: ",")
+      columns.map { Self.escapeCSV($0.value(clip)) }.joined(separator: ",")
     }
     return ([header] + rows).joined(separator: "\n")
   }
@@ -253,7 +258,10 @@ final class LibraryExportCoordinator {
     }
   }
 
-  private func escapeCSV(_ value: String) -> String {
-    "\"\(value.replacingOccurrences(of: "\"", with: "\"\""))\""
+  /// Spreadsheets run a cell that starts with one of these as a formula, and a
+  /// file name or note can come from someone else.
+  static func escapeCSV(_ value: String) -> String {
+    let isFormula = value.first.map { "=+-@\t\r".contains($0) } ?? false
+    return "\"\(isFormula ? "'" : "")\(value.replacingOccurrences(of: "\"", with: "\"\""))\""
   }
 }

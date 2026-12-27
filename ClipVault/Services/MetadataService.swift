@@ -64,6 +64,7 @@ final class MetadataService {
   private func automaticTags(for clip: Clip) -> [String] {
     var tags: [String] = []
     if ClipTagRules.isSony(clip) { tags.append("Sony") }
+    if let maker = ClipTagRules.canonOrNikon(clip) { tags.append(maker) }
     if ClipTagRules.is4K(clip) { tags.append("4K") }
     if ClipTagRules.is60p(clip) { tags.append("60p") }
     if clip.hasAudio == false { tags.append("No Audio") }
@@ -95,6 +96,13 @@ enum ClipTagRules {
   static func isLongClip(_ clip: Clip) -> Bool {
     guard let duration = clip.duration else { return false }
     return duration > 10 * 60
+  }
+  static func canonOrNikon(_ clip: Clip) -> String? {
+    switch SourceScanner.cameraMaker(ofPath: clip.originalSourcePath) {
+    case .canon: return "Canon"
+    case .nikon: return "Nikon"
+    default: return nil
+    }
   }
   static func isSony(_ clip: Clip) -> Bool {
     clip.sonyCardFolderPath != nil

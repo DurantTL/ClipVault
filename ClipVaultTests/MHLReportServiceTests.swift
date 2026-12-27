@@ -324,4 +324,17 @@ final class MHLReportServiceTests: XCTestCase {
     let written = try FileManager.default.contentsOfDirectory(atPath: reportsDir.path)
     XCTAssertTrue(written.filter { $0.hasSuffix(".mhl") }.isEmpty)
   }
+
+  func testMovedClipIsListedWhereItIsNowAndItsBackupWhereItWasCopied() throws {
+    var clip = try makeClip(name: "A001.MP4", content: "x", status: .verified, checksum: "abc123")
+    clip.refreshPrimaryRecord(destinationPath: projectFolder.path, method: .sha256)
+    clip.setDestinationRecord(backupRecord(verified: true, method: .sha256, checksum: "abc123"))
+    clip.relativePath = "Sermon/A001.MP4"
+
+    for (role, expected) in [(DestinationRole.primary, "Sermon/A001.MP4"), (.backup1, "A001.MP4")] {
+      let destination = MHLDestination(label: "Copy", rootURL: projectFolder, role: role)
+      let entry = try XCTUnwrap(MHLReportService.entries(for: destination, from: [clip], legacyEligible: []).first)
+      XCTAssertEqual(try MHLReportService.relativePath(for: entry, destinationRoot: projectFolder), expected)
+    }
+  }
 }

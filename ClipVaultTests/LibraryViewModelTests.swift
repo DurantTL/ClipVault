@@ -210,4 +210,10 @@ final class LibraryViewModelTests: XCTestCase {
     work.end(second)
     XCTAssertFalse(work.isActive)
   }
+
+  func testSpreadsheetReportsNeverContainFormulas() {
+    XCTAssertEqual(LibraryExportCoordinator.escapeCSV("=HYPERLINK(\"x\")"), "\"'=HYPERLINK(\"\"x\"\")\"")
+    XCTAssertEqual(LibraryExportCoordinator.escapeCSV("@note"), "\"'@note\"")
+    XCTAssertEqual(LibraryExportCoordinator.escapeCSV("C0001.MP4"), "\"C0001.MP4\"")
+  }
 }

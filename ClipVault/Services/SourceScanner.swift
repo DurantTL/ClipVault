@@ -2,32 +2,78 @@ import Foundation
 
 enum DetectedCardType: String {
   case sony = "Sony Card"
-  case canonDCF = "Canon/DCF Card"
+  case canon = "Canon Card"
+  case nikon = "Nikon Card"
+  case camera = "Camera Card"
   case generic = "Generic Folder"
 
   var summary: String {
     switch self {
     case .sony: return "Sony card detected: scanning PRIVATE/M4ROOT/CLIP"
-    case .canonDCF: return "Canon/DCF card detected: scanning DCIM"
+    case .canon: return "Canon card detected: scanning every folder"
+    case .nikon: return "Nikon card detected: scanning every folder"
+    case .camera: return "Camera card detected: scanning every folder"
     case .generic: return "Generic folder: recursive scan"
     }
   }
 }
 
 final class SourceScanner {
-  static let supported = Set(["mov", "mp4", "m4v", "mts", "m2ts", "mxf", "avi", "hevc", "h264", "crm"])
-  static let ignoredSidecars = Set(["thm", "jpg", "jpeg", "cr3", "xmp", "xml", "cif", "bin"])
+  static let supported = Set(["mov", "mp4", "m4v", "mts", "m2ts", "mxf", "avi", "hevc", "h264", "crm", "nev", "r3d"])
   let security = SecurityScopedBookmarkManager()
+
+  /// Whether a file is copied as a clip. Nikon writes one `.R3D` per recording,
+  /// but RED cameras split a recording across several files that only work
+  /// together inside their `.RDC` folder, so those are left as they are.
+  static func isClip(_ path: String) -> Bool {
+    let ext = (path as NSString).pathExtension.lowercased()
+    guard supported.contains(ext) else { return false }
+    return ext != "r3d" || !path.uppercased().contains(".RDC/")
+  }
+
+  /// The camera maker, judged only by the folders the camera itself creates.
+  /// Phones, drones and other cameras also use DCIM, so it proves nothing alone.
+  static func cameraMaker(ofPath path: String) -> DetectedCardType? {
+    let parts = path.uppercased().split(separator: "/").map(String.init)
+    for (folder, child) in zip(parts, parts.dropFirst()) {
+      func childMatches(_ pattern: String) -> Bool {
+        child.range(of: pattern, options: .regularExpression) != nil
+      }
+      switch folder {
+      case "DCIM":
+        if childMatches("^[0-9]{3}_?(CANON|EOS)") { return .canon }
+        if childMatches("^[0-9]{3}(NIKON|NC?[ZD]|D[0-9]{4}$)") { return .nikon }
+      case "XFVC", "CRM":
+        if childMatches("^REEL_") { return .canon }
+      case "CONTENTS":
+        if childMatches("^CLIPS[0-9]") { return .canon }
+      case "CLIPDATA":
+        if child == "CLIP" { return .nikon }
+      default: break
+      }
+    }
+    return nil
+  }
+
+  /// macOS shows AVCHD camera folders as a single item, but the recordings
+  /// inside are ordinary files.
+  private static func isCameraFolder(_ url: URL) -> Bool {
+    ["AVCHD", "BDMV"].contains(url.lastPathComponent.uppercased())
+  }
 
   func detectCardType(source: URL) -> DetectedCardType {
     let fm = FileManager.default
     if fm.fileExists(atPath: source.appendingPathComponent("PRIVATE/M4ROOT/CLIP").path) {
       return .sony
     }
-    if fm.fileExists(atPath: source.appendingPathComponent("DCIM").path) {
-      return .canonDCF
+    // Only the top two levels are read, so this stays quick on a slow card.
+    for folder in ["DCIM", "XFVC", "CRM", "CONTENTS", "CLIPDATA"] {
+      let children = (try? fm.contentsOfDirectory(atPath: source.appendingPathComponent(folder).path)) ?? []
+      for child in children.sorted() {
+        if let maker = Self.cameraMaker(ofPath: "\(folder)/\(child)") { return maker }
+      }
     }
-    return .generic
+    return fm.fileExists(atPath: source.appendingPathComponent("DCIM").path) ? .camera : .generic
   }
 
   func scan(source: URL, includeProxyFiles: Bool) throws -> [SourceVideo] {
@@ -36,35 +82,42 @@ final class SourceScanner {
       let cardType = detectCardType(source: source)
       let sonyClip = source.appendingPathComponent("PRIVATE/M4ROOT/CLIP")
       let sonySub = source.appendingPathComponent("PRIVATE/M4ROOT/SUB")
-      let dcim = source.appendingPathComponent("DCIM")
       var roots: [URL] = []
       switch cardType {
       case .sony:
         roots.append(sonyClip)
         if includeProxyFiles && fm.fileExists(atPath: sonySub.path) { roots.append(sonySub) }
-      case .canonDCF:
-        roots.append(dcim)
-      case .generic:
+      case .canon, .nikon, .camera, .generic:
+        // Cameras put movies in different places depending on the format: a
+        // Canon card can hold MP4 in DCIM or XFVC, RAW in CRM and MXF in
+        // CONTENTS. Looking only in DCIM would miss them.
         roots.append(source)
       }
       var out: [SourceVideo] = []
       for root in roots {
         guard
           let e = fm.enumerator(
-            at: root, includingPropertiesForKeys: [.isHiddenKey, .fileSizeKey, .creationDateKey, .contentModificationDateKey],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants])
+            at: root,
+            includingPropertiesForKeys: [
+              .isRegularFileKey, .isPackageKey, .isHiddenKey, .fileSizeKey, .creationDateKey, .contentModificationDateKey,
+            ],
+            options: [.skipsHiddenFiles])
         else { continue }
         for case let url as URL in e {
           if !includeProxyFiles && url.standardizedFileURL.path.contains("/PRIVATE/M4ROOT/SUB/") {
             continue
           }
-          let ext = url.pathExtension.lowercased()
-          if Self.ignoredSidecars.contains(ext) { continue }
-          guard Self.supported.contains(ext) else { continue }
+          if let kind = try? url.resourceValues(forKeys: [.isRegularFileKey, .isPackageKey]),
+            kind.isRegularFile != true {
+            if kind.isPackage == true, !Self.isCameraFolder(url) { e.skipDescendants() }
+            continue
+          }
+          guard Self.isClip(url.path) else { continue }
           let rv = try url.resourceValues(forKeys: [.isHiddenKey, .fileSizeKey, .creationDateKey, .contentModificationDateKey])
           if rv.isHidden == true || url.lastPathComponent.hasPrefix(".") { continue }
           let relBase = source.standardizedFileURL.path
-          let rel = url.standardizedFileURL.path.replacingOccurrences(of: relBase + "/", with: "")
+          let path = url.standardizedFileURL.path
+          let rel = path.hasPrefix(relBase + "/") ? String(path.dropFirst(relBase.count + 1)) : url.lastPathComponent
           out.append(
             SourceVideo(
               url: url,
@@ -206,7 +259,7 @@ extension SourceScanner {
     "wav", "bwf", "rf64", "aif", "aiff", "aifc", "caf", "mp3", "m4a", "aac", "flac", "ogg", "wma",
   ])
   private static let unsupportedVideoExtensions = Set([
-    "braw", "r3d", "ari", "arx", "nev", "insv", "360", "mkv", "mpg", "mpeg", "m2v", "3gp", "3g2",
+    "braw", "r3d", "ari", "arx", "insv", "360", "mkv", "mpg", "mpeg", "m2v", "3gp", "3g2",
     "webm", "wmv", "flv", "vob", "mod", "tod", "ts", "dv",
   ])
   private static let proxyExtensions = Set(["lrv", "lrf"])
@@ -226,7 +279,7 @@ extension SourceScanner {
       var unreadable = false
       guard let enumerator = FileManager.default.enumerator(
         at: source, includingPropertiesForKeys: Array(keys),
-        options: [.skipsHiddenFiles, .skipsPackageDescendants],
+        options: [.skipsHiddenFiles],
         errorHandler: { _, _ in
           unreadable = true
           return true
@@ -245,8 +298,10 @@ extension SourceScanner {
         let path = url.standardizedFileURL.path
         let relative = path.hasPrefix(root + "/") ? String(path.dropFirst(root.count + 1)) : path
         if values.isPackage == true, values.isRegularFile != true {
-          // macOS shows some camera folders (AVCHD) as a single item, and the
-          // video scan does not look inside them.
+          if Self.isCameraFolder(url) { continue }
+          // The video scan does not look inside anything else that macOS shows
+          // as a single item.
+          enumerator.skipDescendants()
           let package = packageContents(url, relativePath: relative)
           if !package.isComplete { unreadable = true }
           let holdsVideo = package.files.contains {
@@ -275,7 +330,7 @@ extension SourceScanner {
     if path.contains("/M4ROOT/SUB/") || proxyExtensions.contains(ext) { return .proxy }
     // Sony stores a small still for every clip here; they are not photos.
     if path.contains("/M4ROOT/THMBNL/") || cameraDataExtensions.contains(ext) { return .cameraData }
-    if supported.contains(ext) { return .videoOutsideScan }
+    if isClip(relativePath) { return .videoOutsideScan }
     if unsupportedVideoExtensions.contains(ext) { return .unsupportedVideo }
     if photoExtensions.contains(ext) { return .photo }
     if audioExtensions.contains(ext) { return .audio }

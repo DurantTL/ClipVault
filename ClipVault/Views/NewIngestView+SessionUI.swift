@@ -272,8 +272,7 @@ struct SourceVolumeCard: View {
               Text(option.structureBadge.rawValue)
                 .font(.caption2.bold())
                 .foregroundStyle(
-                  option.structureBadge == .sony
-                    || option.structureBadge == .canonDCF
+                  [.sony, .canon, .nikon, .camera].contains(option.structureBadge)
                     ? Color.brandGood
                     : Color.secondary
                 )

@@ -30,7 +30,13 @@ extension IngestService {
         var reservedDestinationPaths = Set<String>()
         var selectedClips: [Clip] = []
         selectedClips.reserveCapacity(videos.count)
-        for (idx, video) in videos.enumerated() {
+        // A RAW file and the proxy recorded with it differ only in their
+        // extension, so they share a number when files are renamed.
+        var numbers: [String: Int] = [:]
+        for video in videos {
+          let recording = (video.relativePath as NSString).deletingPathExtension.lowercased()
+          let number = numbers[recording] ?? numbers.count + 1
+          numbers[recording] = number
           selectedClips.append(
             self.placeholderClip(
               for: video,
@@ -38,7 +44,7 @@ extension IngestService {
               projectFolder: projectFolder,
               projectName: safeName,
               shootName: shootName,
-              sequence: idx + 1,
+              sequence: number,
               rename: settings.renameFilesDuringIngest,
               preserveSourceStructure: settings.preserveSourceStructure,
               cameraCardMetadata: cameraCardMetadata,

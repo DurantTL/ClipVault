@@ -47,6 +47,7 @@ final class ProjectStore {
       let dec = JSONDecoder()
       dec.dateDecodingStrategy = .iso8601
       var p = try dec.decode(ClipVaultProject.self, from: Data(contentsOf: url))
+      let savedFolder = p.projectFolderPath
       if let data = p.projectFolderBookmarkData,
         let healed = security.resolveHealing(data, mountIfNeeded: mountIfNeeded) {
         p.projectFolderPath = healed.url.path
@@ -58,8 +59,29 @@ final class ProjectStore {
           try? write(p, to: url)
         }
       }
+      relocate(&p, savedFolder: savedFolder, to: url.deletingLastPathComponent())
       addRecent(url)
       return p
+    }
+  }
+  /// Points a project at the folder it was opened from. A copied or moved
+  /// project still names its old folder, and without this, changes made in the
+  /// copy would be saved into the original.
+  private func relocate(_ project: inout ClipVaultProject, savedFolder: String, to folder: URL) {
+    func isOpenedFolder(_ path: String) -> Bool {
+      let other = URL(fileURLWithPath: path)
+      return SafeFilename.isContained(folder, in: other) && SafeFilename.isContained(other, in: folder)
+    }
+    if !isOpenedFolder(savedFolder) {
+      let prefix = savedFolder.hasSuffix("/") ? savedFolder : savedFolder + "/"
+      for index in project.clips.indices where project.clips[index].currentPath.hasPrefix(prefix) {
+        let relative = String(project.clips[index].currentPath.dropFirst(prefix.count))
+        project.clips[index].currentPath = folder.appendingPathComponent(relative).path
+      }
+    }
+    if !isOpenedFolder(project.projectFolderPath) {
+      project.projectFolderPath = folder.path
+      project.projectFolderBookmarkData = try? security.bookmark(for: folder)
     }
   }
   func addRecent(_ url: URL) {

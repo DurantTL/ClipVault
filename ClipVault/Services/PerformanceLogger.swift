@@ -14,11 +14,11 @@ struct PerformanceLogger {
   }
 
   func analysis(duration: TimeInterval, filename: String, failed: Bool) {
-    logger.info("Analysis completed: file=\(filename, privacy: .public) duration=\(duration, format: .fixed(precision: 2), privacy: .public)s failed=\(failed, privacy: .public)")
+    logger.info("Analysis completed: file=\(filename, privacy: .private) duration=\(duration, format: .fixed(precision: 2), privacy: .public)s failed=\(failed, privacy: .public)")
   }
 
   func transferStarted(source: URL, destination: URL, resumedBytes: Int64) {
-    logger.info("Transfer started: source=\(source.path, privacy: .public) destination=\(destination.path, privacy: .public) resumedBytes=\(resumedBytes, privacy: .public)")
+    logger.info("Transfer started: source=\(source.path, privacy: .private) destination=\(destination.path, privacy: .private) resumedBytes=\(resumedBytes, privacy: .public)")
   }
 
   func transfer(kind: String, bytes: Int64, duration: TimeInterval) {
@@ -36,7 +36,7 @@ struct PerformanceLogger {
   }
 
   func previewCacheCleared(fileCount: Int, bytes: Int64, path: String) {
-    logger.info("Local ingest preview cache cleared: files=\(fileCount, privacy: .public) bytes=\(bytes, privacy: .public) path=\(path, privacy: .public)")
+    logger.info("Local ingest preview cache cleared: files=\(fileCount, privacy: .public) bytes=\(bytes, privacy: .public) path=\(path, privacy: .private)")
   }
 }
 
